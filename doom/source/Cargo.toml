@@ -1,0 +1,19 @@
+[package]
+name = "doom"
+version = "0.2.0"
+edition = "2021"
+build = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "doom-dev"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

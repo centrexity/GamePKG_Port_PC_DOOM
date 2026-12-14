@@ -1,0 +1,29 @@
+title = "PC - DOOM"
+description = "100% Rust native port of DOOM (1993) to GamePKG using native services only. Play the classic first-person shooter using your own compatible DOOM or DOOM II WAD. Select your game data once and return to the same files for later sessions."
+author = "id Software; doomgeneric and GamePKG contributors"
+homepage = "https://github.com/ozkl/doomgeneric"
+genres = ["Action", "First-person shooter"]
+engine_version = ">=0.1.38, <0.2.0"
+format_version = 1
+id = "com.gamepkg.doom"
+version = "0.2.0"
+native_services = true
+native_service_entry = "game_tick"
+update_url = "https://github.com/centrexity/GamePKG_Ports/releases/latest/download/doom.gamepkg"
+lockfile_sha256 = "0dff0a1311d77d65e849dcbe69a4e966fc29ea26cc0edddc9b6c52c83a16d352"
+shader_profile = "slang"
+
+[[roms]]
+id = "doom_iwad"
+title = "Your DOOM.WAD or DOOM2.WAD (original PC IWAD)"
+
+[limits]
+recommended_storage_bytes = 8388608
+recommended_memory_bytes = 100663296
+hard_memory_bytes = 100663296
+
+[permissions]
+input = true
+audio = true
+save = true
+network = "none"
