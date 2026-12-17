@@ -6,7 +6,7 @@ genres = ["Action", "First-person shooter"]
 engine_version = ">=0.1.38, <0.2.0"
 format_version = 1
 id = "com.gamepkg.doom"
-version = "0.2.0"
+version = "0.2.3"
 native_services = true
 native_service_entry = "game_main"
 update_url = "https://github.com/centrexity/GamePKG_Ports/releases/latest/download/doom.gamepkg"
