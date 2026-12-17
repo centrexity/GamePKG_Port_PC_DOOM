@@ -81,7 +81,7 @@ use doom::Doom;
 
 const DEFAULT_WAD: &str = "/home/hatch/workspace/gamepkg-ports-staging/doom/DOOM.WAD";
 
-fn fnv1a(frame: &[u8; SCREEN_SIZE], counter: u64) -> u32 {
+fn fnv1a(frame: &[u8], counter: u64) -> u32 {
     let mut h: u32 = 0x811c9dc5;
     let mut i: usize = 0;
     while i < frame.len() {
@@ -148,10 +148,10 @@ fn script_key(token: &str) -> Option<u8> {
 
 fn state_name(doom: &Doom) -> &'static str {
     match doom.game.state {
-        doom::g_game::GameState::Level => "LEVEL",
-        doom::g_game::GameState::Intermission => "INTERMISSION",
-        doom::g_game::GameState::Finale => "FINALE",
-        doom::g_game::GameState::DemoScreen => "DEMOSCREEN",
+        doom::g_game::GameState::LEVEL => "LEVEL",
+        doom::g_game::GameState::INTERMISSION => "INTERMISSION",
+        doom::g_game::GameState::FINALE => "FINALE",
+        doom::g_game::GameState::DEMOSCREEN => "DEMOSCREEN",
     }
 }
 
@@ -444,7 +444,7 @@ fn write_audio(path: &str, doom: &Doom) {
     }
 }
 
-fn write_dump(path: &str, frame: &[u8; SCREEN_SIZE]) {
+fn write_dump(path: &str, frame: &[u8]) {
     match std::fs::write(path, frame) {
         Ok(()) => println!("dumped {} ({} bytes)", path, SCREEN_SIZE),
         Err(e) => {
@@ -462,7 +462,7 @@ fn write_planedump(doom: &Doom, path: &str) {
     out.push_str(&format!("numvisplanes {}\n", doom.render.num_visplanes));
     let mut i: usize = 0;
     while i < doom.render.num_visplanes {
-        let pl = doom.render.visplanes[i];
+        let pl = &doom.render.visplanes[i];
         out.push_str(&format!(
             "plane {} height {} picnum {} lightlevel {} minx {} maxx {}\n",
             i, pl.height, pl.picnum, pl.lightlevel, pl.minx, pl.maxx
@@ -508,7 +508,7 @@ fn write_spritedump(doom: &Doom, path: &str) {
     let mut i: usize = 0;
     while i < doom.render.num_vissprites {
         let s = doom.render.vissprites[i];
-        let pname = match doom.wad.lump((s.patch + doom.rdata.firstspritelump) as usize) {
+        let pname = match doom.wad.get_lump((s.patch + doom.rdata.firstspritelump) as usize) {
             Some(l) => {
                 let mut n = String::new();
                 let mut k: usize = 0;
@@ -1310,7 +1310,7 @@ fn monster_info(doom: &Doom, idx: usize) -> Option<(usize, i32, i32, f64, f64, i
 // that; it is only for the pinned E1M1 test, not for driving.)
 fn accelerate_intermission(drive: &mut Drive, doom: &mut Doom) {
     let mut guard: u32 = 0;
-    while doom.game.state == doom::g_game::GameState::Intermission && guard < 40 {
+    while doom.game.state == doom::g_game::GameState::INTERMISSION && guard < 40 {
         drive.run_script_str(doom, "FIRE:2");
         guard = guard + 1;
     }
@@ -1395,7 +1395,7 @@ fn combat_drive(
             );
             return String::from("died");
         }
-        if doom.game.state != doom::g_game::GameState::Level {
+        if doom.game.state != doom::g_game::GameState::LEVEL {
             drive.flush_raw();
             println!(
                 "drive: state={} at wp {} pos=({},{}) leveltime={} — intermission/level change",
@@ -1453,18 +1453,18 @@ fn combat_drive(
                 continue;
             }
             let base = match c.5 {
-                MobjType::Chainguy => 0.0,
-                MobjType::Shotguy => 10.0,
-                MobjType::Possessed => 35.0,
-                MobjType::Troop => 65.0,
-                MobjType::Head => 75.0,
-                MobjType::Skull => 85.0,
-                MobjType::Sergeant | MobjType::Shadows => 130.0,
+                MobjType::CHAINGUY => 0.0,
+                MobjType::SHOTGUY => 10.0,
+                MobjType::POSSESSED => 35.0,
+                MobjType::TROOP => 65.0,
+                MobjType::HEAD => 75.0,
+                MobjType::SKULL => 85.0,
+                MobjType::SERGEANT | MobjType::SHADOWS => 130.0,
                 _ => 55.0,
             };
             let mut score = base + c.3 * 0.35 + c.6 as f64 * 0.12;
             // Melee about to bite overrides ranged priority.
-            if matches!(c.5, MobjType::Sergeant | MobjType::Shadows) && c.3 < 110.0 {
+            if matches!(c.5, MobjType::SERGEANT | MobjType::SHADOWS) && c.3 < 110.0 {
                 score -= 160.0;
             }
             if Some(c.0) == cur_target {
@@ -1644,10 +1644,10 @@ fn combat_drive(
         let mut face: f64 = pa;
         if let Some(t) = best {
             face = t.4;
-            let melee = matches!(t.5, MobjType::Sergeant | MobjType::Shadows);
+            let melee = matches!(t.5, MobjType::SERGEANT | MobjType::SHADOWS);
             let boss = matches!(
                 t.5,
-                MobjType::Bruiser | MobjType::Knight | MobjType::Cyborg | MobjType::Spider
+                MobjType::BRUISER | MobjType::KNIGHT | MobjType::CYBORG | MobjType::SPIDER
             );
             // Radial component: +1 toward target, -1 away.
             let radial = if boss {
@@ -1704,7 +1704,7 @@ fn combat_drive(
             if los_count >= 3 {
                 for c in &cands {
                     if c.7
-                        && matches!(c.5, MobjType::Sergeant | MobjType::Shadows)
+                        && matches!(c.5, MobjType::SERGEANT | MobjType::SHADOWS)
                         && c.3 < 180.0
                         && c.3 > 1.0
                     {
@@ -1949,19 +1949,19 @@ fn combat_drive(
             // Prefer: chaingun at range / vs many, shotgun
             // close, plasma if owned, pistol as fallback.
             let want = if rockets > 0
-                && p.weaponowned[WeaponType::Missile.as_usize()]
+                && p.weaponowned[WeaponType::MISSILE.as_usize()]
                 && matches!(
                     t.5,
-                    MobjType::Bruiser | MobjType::Knight | MobjType::Cyborg | MobjType::Spider
+                    MobjType::BRUISER | MobjType::KNIGHT | MobjType::CYBORG | MobjType::SPIDER
                 )
                 && t.3 > 150.0
             {
                 // Boss-class targets: rockets out-damage the
                 // chaingun and the splash punishes the
                 // baron's slow advance (E1M8 arena).
-                WeaponType::Missile
+                WeaponType::MISSILE
             } else if rockets > 0
-                && p.weaponowned[WeaponType::Missile.as_usize()]
+                && p.weaponowned[WeaponType::MISSILE.as_usize()]
                 && los_count >= 2
                 && t.3 > 190.0
                 && t.3 < 430.0
@@ -1969,56 +1969,56 @@ fn combat_drive(
                 // Packed group at splash-safe range: one
                 // rocket into the pack (demon room, red-key
                 // room) beats single-target fire.
-                WeaponType::Missile
-            } else if p.weaponowned[WeaponType::Plasma.as_usize()] && cells > 0 && t.3 > 90.0 {
-                WeaponType::Plasma
-            } else if p.weaponowned[WeaponType::Chaingun.as_usize()]
+                WeaponType::MISSILE
+            } else if p.weaponowned[WeaponType::PLASMA.as_usize()] && cells > 0 && t.3 > 90.0 {
+                WeaponType::PLASMA
+            } else if p.weaponowned[WeaponType::CHAINGUN.as_usize()]
                 && bullets > 0
                 && (t.3 > 185.0
                     || shells == 0
                     || los_count >= 2
-                    || (matches!(t.5, MobjType::Sergeant | MobjType::Shadows) && t.3 > 120.0))
-                && !(matches!(t.5, MobjType::Sergeant | MobjType::Shadows)
+                    || (matches!(t.5, MobjType::SERGEANT | MobjType::SHADOWS) && t.3 > 120.0))
+                && !(matches!(t.5, MobjType::SERGEANT | MobjType::SHADOWS)
                     && t.3 < 120.0
                     && shells > 0)
             {
-                WeaponType::Chaingun
-            } else if p.weaponowned[WeaponType::Shotgun.as_usize()] && shells > 0 {
-                WeaponType::Shotgun
-            } else if p.weaponowned[WeaponType::Chaingun.as_usize()] && bullets > 0 {
-                WeaponType::Chaingun
+                WeaponType::CHAINGUN
+            } else if p.weaponowned[WeaponType::SHOTGUN.as_usize()] && shells > 0 {
+                WeaponType::SHOTGUN
+            } else if p.weaponowned[WeaponType::CHAINGUN.as_usize()] && bullets > 0 {
+                WeaponType::CHAINGUN
             } else if rockets > 0
-                && p.weaponowned[WeaponType::Missile.as_usize()]
+                && p.weaponowned[WeaponType::MISSILE.as_usize()]
                 && t.3 > 220.0
             {
-                WeaponType::Missile
+                WeaponType::MISSILE
             } else {
-                WeaponType::Pistol
+                WeaponType::PISTOL
             };
             if ready != want {
                 let k = match want {
-                    WeaponType::Pistol => b'2',
-                    WeaponType::Shotgun => b'3',
-                    WeaponType::Chaingun => b'4',
-                    WeaponType::Missile => b'5',
-                    WeaponType::Plasma => b'6',
+                    WeaponType::PISTOL => b'2',
+                    WeaponType::SHOTGUN => b'3',
+                    WeaponType::CHAINGUN => b'4',
+                    WeaponType::MISSILE => b'5',
+                    WeaponType::PLASMA => b'6',
                     _ => b'2',
                 };
                 keys.push(k);
             } else {
                 let ready_state = match want {
-                    WeaponType::Shotgun => StateNum::Sgun,
-                    WeaponType::Chaingun => StateNum::Chain,
-                    WeaponType::Plasma => StateNum::Plasma,
-                    WeaponType::Missile => StateNum::Missile,
-                    _ => StateNum::Pistol,
+                    WeaponType::SHOTGUN => StateNum::SGUN,
+                    WeaponType::CHAINGUN => StateNum::CHAIN,
+                    WeaponType::PLASMA => StateNum::PLASMA,
+                    WeaponType::MISSILE => StateNum::MISSILE,
+                    _ => StateNum::PISTOL,
                 };
-                let aim_tol = if want == WeaponType::Shotgun {
+                let aim_tol = if want == WeaponType::SHOTGUN {
                     (12.0f64 / t.3.max(1.0)).atan().to_degrees().clamp(3.0, 12.0)
                 } else {
                     6.0
                 };
-                let max_range = if want == WeaponType::Shotgun { 340.0 } else { 460.0 };
+                let max_range = if want == WeaponType::SHOTGUN { 340.0 } else { 460.0 };
                 if p.psprites[doom::p_pspr::PS_WEAPON].state == ready_state
                     && fdiff.abs() < aim_tol
                     && t.3 < max_range
@@ -2091,7 +2091,7 @@ fn drive_waypoints(
             );
             return (wi, false, String::from("died"));
         }
-        if doom.game.state != doom::g_game::GameState::Level {
+        if doom.game.state != doom::g_game::GameState::LEVEL {
             println!(
                 "drive: state={} at wp {} pos=({},{}) leveltime={} — intermission/level change",
                 state_name(doom),
@@ -2220,8 +2220,8 @@ fn drive_waypoints(
                 let shells = p.ammo[1];
                 let has_shotgun = p.weaponowned[2];
                 let ready = p.readyweapon.as_usize();
-                let shotgun_n = doom::info::WeaponType::Shotgun.as_usize();
-                let pistol_n = doom::info::WeaponType::Pistol.as_usize();
+                let shotgun_n = doom::info::WeaponType::SHOTGUN.as_usize();
+                let pistol_n = doom::info::WeaponType::PISTOL.as_usize();
                 let ready_ammo = if ready == shotgun_n {
                     shells
                 } else {
@@ -2386,7 +2386,7 @@ fn drive_waypoints(
                                         .players[doom.game.console_player]
                                         .psprites[doom::p_pspr::PS_WEAPON]
                                         .state
-                                        != doom::info::StateNum::Sgun
+                                        != doom::info::StateNum::SGUN
                                 {
                                     let dir = if drive.tics % 2 == 0 {
                                         input::KEY_STRAFE_L
@@ -2428,7 +2428,7 @@ fn drive_waypoints(
                                 // the opposite direction and was
                                 // never tried.)
                                 if mt
-                                    == doom::info::MobjType::Sergeant
+                                    == doom::info::MobjType::SERGEANT
                                         as i32
                                 {
                                     drive.segment(
@@ -2727,7 +2727,7 @@ fn drive_waypoints(
                         );
                         return (wi, false, String::from("died"));
                     }
-                    if doom.game.state != doom::g_game::GameState::Level {
+                    if doom.game.state != doom::g_game::GameState::LEVEL {
                         println!(
                             "drive: state={} at wp {} pos=({},{}) leveltime={} — intermission/level change",
                             state_name(doom),
@@ -2743,8 +2743,8 @@ fn drive_waypoints(
                     let shells = p.ammo[1];
                     let has_shotgun = p.weaponowned[2];
                     let ready = p.readyweapon.as_usize();
-                    let shotgun_n = doom::info::WeaponType::Shotgun.as_usize();
-                    let pistol_n = doom::info::WeaponType::Pistol.as_usize();
+                    let shotgun_n = doom::info::WeaponType::SHOTGUN.as_usize();
+                    let pistol_n = doom::info::WeaponType::PISTOL.as_usize();
                     // Hold engages to 400u (pistol range) so it
                     // can snipe approaching monsters instead of
                     // waiting until shotgun range (v76).
@@ -2809,7 +2809,7 @@ fn drive_waypoints(
                         let want_chaingun = has_chaingun && bullets > 0;
                         let want_shotgun = !want_chaingun && md <= 180.0;
                         let want_n = if want_chaingun {
-                            doom::info::WeaponType::Chaingun.as_usize()
+                            doom::info::WeaponType::CHAINGUN.as_usize()
                         } else if want_shotgun {
                             shotgun_n
                         } else {
@@ -2865,7 +2865,7 @@ fn drive_waypoints(
                                     } else if ready == shotgun_n
                                         && health < 20
                                         && doom.game.players[doom.game.console_player].psprites[doom::p_pspr::PS_WEAPON].state
-                                            != doom::info::StateNum::Sgun
+                                            != doom::info::StateNum::SGUN
                                     {
                                         let dir = if drive.tics % 2 == 0 {
                                             input::KEY_STRAFE_L
@@ -2997,7 +2997,7 @@ fn drive_waypoints(
                 // distance, radius 128) kills the shotgun-guy
                 // cluster around the barrel while the player,
                 // 140+ units away, takes only a few HP.
-                let shotgun_n = doom::info::WeaponType::Shotgun.as_usize();
+                let shotgun_n = doom::info::WeaponType::SHOTGUN.as_usize();
                 let p = &doom.game.players[doom.game.console_player];
                 if p.readyweapon.as_usize() != shotgun_n {
                     drive.segment(doom, &[b'3'], 1);
@@ -3012,7 +3012,7 @@ fn drive_waypoints(
                     while waited < 40 {
                         let pr = &doom.game.players[doom.game.console_player];
                         if pr.psprites[doom::p_pspr::PS_WEAPON].state
-                            == doom::info::StateNum::Sgun
+                            == doom::info::StateNum::SGUN
                         {
                             break;
                         }
@@ -3132,7 +3132,7 @@ fn barrel_near(doom: &Doom, x: i32, y: i32) -> Option<(usize, i32)> {
     let mut i: usize = 0;
     while i < doom.level.mobjs.len() {
         let m = &doom.level.mobjs[i];
-        if !m.removed && m.health > 0 && m.mobj_type == doom::info::MobjType::Barrel {
+        if !m.removed && m.health > 0 && m.mobj_type == doom::info::MobjType::BARREL {
             let mx = m.x / doom::fixed::FRACUNIT;
             let my = m.y / doom::fixed::FRACUNIT;
             let dx = (mx - x) as f64;
@@ -3173,7 +3173,7 @@ fn main() {
     let mut fast = false;
     let mut drive_record: Option<String> = None;
     let mut idle: Option<u64> = None;
-    let mut skill = doom::d_iwad::Skill::Medium;
+    let mut skill = doom::d_iwad::Skill::MEDIUM;
     let mut episode: i32 = 1;
     let mut map: i32 = 1;
     let mut attract = false;
@@ -3186,6 +3186,7 @@ fn main() {
     let mut quit = false;
     let mut savetest = false;
     let mut frametimes: Option<String> = None;
+    let mut scale: u32 = 1;
     let mut i: usize = 1;
     while i < args.len() {
         if args[i] == "--wad" && i + 1 < args.len() {
@@ -3231,7 +3232,7 @@ fn main() {
             idle = Some(args[i + 1].parse::<u64>().unwrap_or(1));
             i = i + 1;
         } else if args[i] == "--skill" && i + 1 < args.len() {
-            skill = doom::d_iwad::Skill::from_raw(args[i + 1].parse::<i32>().unwrap_or(2));
+            skill = doom::d_iwad::Skill::from_i32(args[i + 1].parse::<i32>().unwrap_or(2));
             i = i + 1;
         } else if args[i] == "--episode" && i + 1 < args.len() {
             episode = args[i + 1].parse::<i32>().unwrap_or(1);
@@ -3247,6 +3248,9 @@ fn main() {
             savetest = true;
         } else if args[i] == "--frametimes" && i + 1 < args.len() {
             frametimes = Some(args[i + 1].clone());
+            i = i + 1;
+        } else if args[i] == "--scale" && i + 1 < args.len() {
+            scale = args[i + 1].parse::<u32>().unwrap_or(1);
             i = i + 1;
         } else if args[i] == "--planedump" && i + 1 < args.len() {
             planedump = Some(args[i + 1].clone());
@@ -3315,6 +3319,9 @@ fn main() {
         }
     };
     doom.fast = fast;
+    if scale > 1 {
+        doom.set_render_scale(scale);
+    }
     if let Some(scenario) = &frametimes {
         // Phase 6 frame-time measurement. Every tick is timed
         // through FrameTimes::tick (doom.tick() only — the
@@ -3450,7 +3457,7 @@ fn main() {
                     _ => (3, 5, 1400u64),
                 };
                 doom.defer_init_new(
-                    doom::d_iwad::Skill::from_raw(3),
+                    doom::d_iwad::Skill::from_i32(3),
                     ep,
                     mp,
                 );
@@ -3692,7 +3699,7 @@ fn main() {
                 println!("drive: DONE ({})", reason);
                 break;
             }
-            if doom.game.state == doom::g_game::GameState::Intermission {
+            if doom.game.state == doom::g_game::GameState::INTERMISSION {
                 // Accelerate the intermission with short FIRE
                 // taps only (see accelerate_intermission), then
                 // keep driving the remaining waypoints in the
@@ -3700,7 +3707,7 @@ fn main() {
                 println!("drive: intermission at wp {} — accelerating", wi);
                 accelerate_intermission(&mut drive, &mut doom);
                 print_sim_state(&doom, "drive post-intermission");
-                if doom.game.state == doom::g_game::GameState::Level {
+                if doom.game.state == doom::g_game::GameState::LEVEL {
                     continue;
                 }
             }
@@ -3838,16 +3845,16 @@ fn main() {
             );
         }
         let menu_name = match doom.menu.current {
-            doom::m_menu::MenuId::Main => "MAIN",
-            doom::m_menu::MenuId::Episode => "EPISODE",
-            doom::m_menu::MenuId::NewGame => "NEWGAME",
-            doom::m_menu::MenuId::Options => "OPTIONS",
-            doom::m_menu::MenuId::ReadThis1 => "READTHIS1",
-            doom::m_menu::MenuId::ReadThis2 => "READTHIS2",
-            doom::m_menu::MenuId::Sound => "SOUND",
-            doom::m_menu::MenuId::Controls => "CONTROLS",
-            doom::m_menu::MenuId::Load => "LOAD",
-            doom::m_menu::MenuId::Save => "SAVE",
+            doom::m_menu::MenuId::MAIN => "MAIN",
+            doom::m_menu::MenuId::EPISODE => "EPISODE",
+            doom::m_menu::MenuId::NEWGAME => "NEWGAME",
+            doom::m_menu::MenuId::OPTIONS => "OPTIONS",
+            doom::m_menu::MenuId::READTHIS1 => "READTHIS1",
+            doom::m_menu::MenuId::READTHIS2 => "READTHIS2",
+            doom::m_menu::MenuId::SOUND => "SOUND",
+            doom::m_menu::MenuId::CONTROLS => "CONTROLS",
+            doom::m_menu::MenuId::LOAD => "LOAD",
+            doom::m_menu::MenuId::SAVE => "SAVE",
         };
         println!(
             "menu script {} ({} tokens): menu_active={}, menu={}, item_on={}, state={}, skill={}, episode={}, map={}, quit_requested={}, final framehash: {:08x}",

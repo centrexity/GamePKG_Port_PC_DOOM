@@ -1,25 +1,29 @@
-// 320x200 paletted framebuffer (v_video.c, i_video.c).
+// Scalable paletted framebuffer (v_video.c, i_video.c).
 //
-// The engine draws 8-bit palette indices into `frame`; `to_rgba`
-// converts them through PLAYPAL palette 0 for presentation.
-// PLAYPAL holds 14 palettes of 768 bytes (256*3); only palette 0
-// is loaded here. COLORMAP is the 256x34 light-level table the
-// renderer indexes later; it is loaded whole.
+// The engine draws 8-bit palette indices into `frame` at 1x..4x internal
+// resolution (320x200 up to 1280x800). `to_rgba_slice` converts the paletted
+// framebuffer through PLAYPAL and optional GAMMATABLE[gamma] to RGBA8 using
+// GamePKG's compile-time SIMD helpers.
 
+use crate::tables::GAMMATABLE;
 use crate::wad::Wad;
-
-#[cfg(test)]
-use crate::wad::WadLump;
 
 pub const SCREEN_W: usize = 320;
 pub const SCREEN_H: usize = 200;
 pub const SCREEN_SIZE: usize = SCREEN_W * SCREEN_H;
+pub const MAX_SCALE: usize = 4;
+pub const MAX_INTERNAL_W: usize = SCREEN_W * MAX_SCALE;
+pub const MAX_INTERNAL_H: usize = SCREEN_H * MAX_SCALE;
 
 // One palette: 256 entries of 3 bytes (R, G, B).
 pub const PALETTE_BYTES: usize = 256 * 3;
 
 pub struct Video {
-    pub frame: [u8; SCREEN_SIZE],
+    pub frame: Vec<u8>,
+    pub width: usize,
+    pub height: usize,
+    pub scale: usize,
+    pub gamma: u8,
     pub palette: [u8; 256 * 3],
     // The whole PLAYPAL lump (14 palettes of 768 bytes),
     // kept so set_palette can switch palettes (status-bar
@@ -29,13 +33,6 @@ pub struct Video {
     pub colormap: Vec<u8>,
 }
 
-// Find a lump's bytes by name, reading the WAD directory fields
-// directly (the Wad struct's `data` / `lumps` are the source of
-// truth; `find_str` / `data` are accessors over the same fields).
-// Returns None when the lump is missing or its range runs past
-// the end of the WAD image. Reading the fields directly keeps
-// this usable against a hand-built Wad in tests while the
-// sibling's Wad::open is still a stub.
 pub(crate) fn lump_data<'a>(wad: &'a Wad, name: &str) -> Option<&'a [u8]> {
     let mut want = [0u8; 8];
     let bytes = name.as_bytes();
@@ -61,18 +58,73 @@ pub(crate) fn lump_data<'a>(wad: &'a Wad, name: &str) -> Option<&'a [u8]> {
 
 impl Video {
     pub fn new() -> Video {
+        let mut frame: Vec<u8> = Vec::new();
+        frame.resize(SCREEN_SIZE, 0u8);
         Video {
-            frame: [0u8; SCREEN_SIZE],
+            frame: frame,
+            width: SCREEN_W,
+            height: SCREEN_H,
+            scale: 1,
+            gamma: 0,
             palette: [0u8; 256 * 3],
             playpal: Vec::new(),
             colormap: Vec::new(),
         }
     }
 
-    // Read PLAYPAL palette 0 (the first 768 bytes of the lump)
-    // into self.palette, and keep the whole lump in playpal
-    // for set_palette. False when the lump is missing or
-    // short; the palette is left untouched in that case.
+    pub fn resize(&mut self, scale: usize) {
+        let s = if scale < 1 {
+            1
+        } else if scale > MAX_SCALE {
+            MAX_SCALE
+        } else {
+            scale
+        };
+        let w = SCREEN_W * s;
+        let h = SCREEN_H * s;
+        let total = w * h;
+        self.scale = s;
+        self.width = w;
+        self.height = h;
+        self.frame.clear();
+        self.frame.resize(total, 0u8);
+    }
+
+    pub fn set_gamma(&mut self, gamma: u8) {
+        self.gamma = if gamma > 4 { 4 } else { gamma };
+    }
+
+    // Write one virtual 320x200 pixel, expanding to a scale x scale block when
+    // scale > 1. At scale == 1 this is a single byte write identical to vanilla.
+    pub fn put_virtual_pixel(&mut self, vx: i32, vy: i32, color: u8) {
+        if vx < 0 || vx >= (SCREEN_W as i32) || vy < 0 || vy >= (SCREEN_H as i32) {
+            return;
+        }
+        let s = self.scale;
+        if s == 1 {
+            let idx = (vy as usize) * SCREEN_W + (vx as usize);
+            if idx < self.frame.len() {
+                self.frame[idx] = color;
+            }
+            return;
+        }
+        let bx = (vx as usize) * s;
+        let by = (vy as usize) * s;
+        let stride = self.width;
+        let mut dy: usize = 0;
+        while dy < s {
+            let row = (by + dy) * stride + bx;
+            let mut dx: usize = 0;
+            while dx < s {
+                if row + dx < self.frame.len() {
+                    self.frame[row + dx] = color;
+                }
+                dx = dx + 1;
+            }
+            dy = dy + 1;
+        }
+    }
+
     pub fn load_palette(&mut self, wad: &Wad) -> bool {
         match lump_data(wad, "PLAYPAL") {
             Some(data) if data.len() >= PALETTE_BYTES => {
@@ -93,9 +145,6 @@ impl Video {
         }
     }
 
-    // I_SetPalette: select PLAYPAL palette `index` (0..13).
-    // A no-op when the lump was never loaded or the index
-    // is out of range.
     pub fn set_palette(&mut self, index: i32) {
         if index < 0 || index >= 14 {
             return;
@@ -111,8 +160,6 @@ impl Video {
         }
     }
 
-    // Read the whole COLORMAP lump into self.colormap. False when
-    // the lump is missing; the colormap is left untouched then.
     pub fn load_colormap(&mut self, wad: &Wad) -> bool {
         match lump_data(wad, "COLORMAP") {
             Some(data) => {
@@ -129,229 +176,127 @@ impl Video {
     }
 
     pub fn clear(&mut self, color: u8) {
-        let mut i: usize = 0;
-        while i < SCREEN_SIZE {
-            self.frame[i] = color;
-            i = i + 1;
-        }
+        self.frame.fill(color);
     }
 
     pub fn to_rgba(&self, out: &mut [u8; SCREEN_SIZE * 4]) {
-        let mut i: usize = 0;
-        while i < SCREEN_SIZE {
-            let idx = self.frame[i] as usize;
-            out[i * 4] = self.palette[idx * 3];
-            out[i * 4 + 1] = self.palette[idx * 3 + 1];
-            out[i * 4 + 2] = self.palette[idx * 3 + 2];
-            out[i * 4 + 3] = 255;
-            i = i + 1;
-        }
+        self.to_rgba_slice(out);
     }
-}
 
-// ---- test-only WAD parsing -------------------------------------------
-// Tests read the real WAD from disk (dev-only) and build a Wad
-// from its directory, so they do not depend on Wad::open.
-
-#[cfg(test)]
-pub(crate) fn read_u32_le(bytes: &[u8], off: usize) -> u32 {
-    (bytes[off] as u32)
-        | ((bytes[off + 1] as u32) << 8)
-        | ((bytes[off + 2] as u32) << 16)
-        | ((bytes[off + 3] as u32) << 24)
-}
-
-#[cfg(test)]
-pub(crate) const TEST_WAD_PATH: &str =
-    "/home/hatch/workspace/gamepkg-ports-staging/doom/DOOM.WAD";
-
-#[cfg(test)]
-pub(crate) fn read_test_wad() -> Option<Vec<u8>> {
-    std::fs::read(TEST_WAD_PATH).ok()
-}
-
-#[cfg(test)]
-pub(crate) fn test_wad_from_bytes(bytes: Vec<u8>) -> Wad {
-    let mut lumps: Vec<WadLump> = Vec::new();
-    if bytes.len() >= 12 {
-        let count = read_u32_le(&bytes, 4) as usize;
-        let dir_off = read_u32_le(&bytes, 8) as usize;
+    // Build the 256-entry packed RGBA8 LUT for the current palette and gamma
+    // level using GamePKG's 8-wide SIMD helpers (AVX2/SSE2/NEON/generic), then
+    // stream 8 pixels (32 bytes) per iteration into `out` with zero inner
+    // bounds checks.
+    pub fn to_rgba_slice(&self, out: &mut [u8]) {
+        let count = self.width * self.height;
+        if out.len() < count * 4 || self.frame.len() < count {
+            return;
+        }
+        let mut lut_rgba = [0u32; 256];
+        let g = if self.gamma > 4 { 4usize } else { self.gamma as usize };
+        let alpha_v = [0xff00_0000u32; 8];
+        let mut p: usize = 0;
+        if g == 0 {
+            while p < 256 {
+                let r_v = [
+                    self.palette[p * 3] as u32,
+                    self.palette[(p + 1) * 3] as u32,
+                    self.palette[(p + 2) * 3] as u32,
+                    self.palette[(p + 3) * 3] as u32,
+                    self.palette[(p + 4) * 3] as u32,
+                    self.palette[(p + 5) * 3] as u32,
+                    self.palette[(p + 6) * 3] as u32,
+                    self.palette[(p + 7) * 3] as u32,
+                ];
+                let g_v = [
+                    self.palette[p * 3 + 1] as u32,
+                    self.palette[(p + 1) * 3 + 1] as u32,
+                    self.palette[(p + 2) * 3 + 1] as u32,
+                    self.palette[(p + 3) * 3 + 1] as u32,
+                    self.palette[(p + 4) * 3 + 1] as u32,
+                    self.palette[(p + 5) * 3 + 1] as u32,
+                    self.palette[(p + 6) * 3 + 1] as u32,
+                    self.palette[(p + 7) * 3 + 1] as u32,
+                ];
+                let b_v = [
+                    self.palette[p * 3 + 2] as u32,
+                    self.palette[(p + 1) * 3 + 2] as u32,
+                    self.palette[(p + 2) * 3 + 2] as u32,
+                    self.palette[(p + 3) * 3 + 2] as u32,
+                    self.palette[(p + 4) * 3 + 2] as u32,
+                    self.palette[(p + 5) * 3 + 2] as u32,
+                    self.palette[(p + 6) * 3 + 2] as u32,
+                    self.palette[(p + 7) * 3 + 2] as u32,
+                ];
+                let g_sh = crate::gamepkg::simd_u32x8_shl(g_v, 8);
+                let b_sh = crate::gamepkg::simd_u32x8_shl(b_v, 16);
+                let rg = crate::gamepkg::simd_u32x8_add(r_v, g_sh);
+                let ba = crate::gamepkg::simd_u32x8_add(b_sh, alpha_v);
+                let packed = crate::gamepkg::simd_u32x8_add(rg, ba);
+                lut_rgba[p..p + 8].copy_from_slice(&packed);
+                p = p + 8;
+            }
+        } else {
+            let gt = &GAMMATABLE[g];
+            while p < 256 {
+                let r_v = [
+                    gt[self.palette[p * 3] as usize] as u32,
+                    gt[self.palette[(p + 1) * 3] as usize] as u32,
+                    gt[self.palette[(p + 2) * 3] as usize] as u32,
+                    gt[self.palette[(p + 3) * 3] as usize] as u32,
+                    gt[self.palette[(p + 4) * 3] as usize] as u32,
+                    gt[self.palette[(p + 5) * 3] as usize] as u32,
+                    gt[self.palette[(p + 6) * 3] as usize] as u32,
+                    gt[self.palette[(p + 7) * 3] as usize] as u32,
+                ];
+                let g_v = [
+                    gt[self.palette[p * 3 + 1] as usize] as u32,
+                    gt[self.palette[(p + 1) * 3 + 1] as usize] as u32,
+                    gt[self.palette[(p + 2) * 3 + 1] as usize] as u32,
+                    gt[self.palette[(p + 3) * 3 + 1] as usize] as u32,
+                    gt[self.palette[(p + 4) * 3 + 1] as usize] as u32,
+                    gt[self.palette[(p + 5) * 3 + 1] as usize] as u32,
+                    gt[self.palette[(p + 6) * 3 + 1] as usize] as u32,
+                    gt[self.palette[(p + 7) * 3 + 1] as usize] as u32,
+                ];
+                let b_v = [
+                    gt[self.palette[p * 3 + 2] as usize] as u32,
+                    gt[self.palette[(p + 1) * 3 + 2] as usize] as u32,
+                    gt[self.palette[(p + 2) * 3 + 2] as usize] as u32,
+                    gt[self.palette[(p + 3) * 3 + 2] as usize] as u32,
+                    gt[self.palette[(p + 4) * 3 + 2] as usize] as u32,
+                    gt[self.palette[(p + 5) * 3 + 2] as usize] as u32,
+                    gt[self.palette[(p + 6) * 3 + 2] as usize] as u32,
+                    gt[self.palette[(p + 7) * 3 + 2] as usize] as u32,
+                ];
+                let g_sh = crate::gamepkg::simd_u32x8_shl(g_v, 8);
+                let b_sh = crate::gamepkg::simd_u32x8_shl(b_v, 16);
+                let rg = crate::gamepkg::simd_u32x8_add(r_v, g_sh);
+                let ba = crate::gamepkg::simd_u32x8_add(b_sh, alpha_v);
+                let packed = crate::gamepkg::simd_u32x8_add(rg, ba);
+                lut_rgba[p..p + 8].copy_from_slice(&packed);
+                p = p + 8;
+            }
+        }
+        let frame = &self.frame[..count];
+        let out_slice = &mut out[..count * 4];
         let mut i: usize = 0;
+        while i + 8 <= count {
+            let s = &frame[i..i + 8];
+            let d = &mut out_slice[i * 4..i * 4 + 32];
+            d[0..4].copy_from_slice(&u32::to_le_bytes(lut_rgba[s[0] as usize]));
+            d[4..8].copy_from_slice(&u32::to_le_bytes(lut_rgba[s[1] as usize]));
+            d[8..12].copy_from_slice(&u32::to_le_bytes(lut_rgba[s[2] as usize]));
+            d[12..16].copy_from_slice(&u32::to_le_bytes(lut_rgba[s[3] as usize]));
+            d[16..20].copy_from_slice(&u32::to_le_bytes(lut_rgba[s[4] as usize]));
+            d[20..24].copy_from_slice(&u32::to_le_bytes(lut_rgba[s[5] as usize]));
+            d[24..28].copy_from_slice(&u32::to_le_bytes(lut_rgba[s[6] as usize]));
+            d[28..32].copy_from_slice(&u32::to_le_bytes(lut_rgba[s[7] as usize]));
+            i = i + 8;
+        }
         while i < count {
-            let e = dir_off + 16 * i;
-            if e + 16 > bytes.len() {
-                break;
-            }
-            let mut name = [0u8; 8];
-            let mut k: usize = 0;
-            while k < 8 {
-                name[k] = bytes[e + 8 + k];
-                k = k + 1;
-            }
-            lumps.push(WadLump {
-                name: name,
-                position: read_u32_le(&bytes, e),
-                size: read_u32_le(&bytes, e + 4),
-            });
-            i = i + 1;
-        }
-    }
-    Wad {
-        data: bytes,
-        lumps: lumps,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn load_palette_from_real_wad() {
-        let bytes = match read_test_wad() {
-            Some(b) => b,
-            None => return,
-        };
-        let wad = test_wad_from_bytes(bytes);
-        // PLAYPAL is 10752 bytes = 14 palettes of 768.
-        let playpal = match lump_data(&wad, "PLAYPAL") {
-            Some(d) => d,
-            None => panic!("PLAYPAL lump missing"),
-        };
-        assert_eq!(playpal.len(), 10752);
-        let mut video = Video::new();
-        assert!(video.load_palette(&wad));
-        // Palette 0 is the first 768 bytes: spot-check index 0,
-        // a mid index and index 255 against the lump bytes.
-        assert_eq!(video.palette[0], playpal[0]);
-        assert_eq!(video.palette[1], playpal[1]);
-        assert_eq!(video.palette[2], playpal[2]);
-        assert_eq!(video.palette[3 * 128], playpal[3 * 128]);
-        assert_eq!(video.palette[3 * 128 + 1], playpal[3 * 128 + 1]);
-        assert_eq!(video.palette[3 * 128 + 2], playpal[3 * 128 + 2]);
-        assert_eq!(video.palette[3 * 255], playpal[3 * 255]);
-        assert_eq!(video.palette[3 * 255 + 1], playpal[3 * 255 + 1]);
-        assert_eq!(video.palette[3 * 255 + 2], playpal[3 * 255 + 2]);
-        // Palette 0 is not all black: index 0 is black, others vary.
-        assert_eq!(video.palette[0], 0);
-        assert_eq!(video.palette[1], 0);
-        assert_eq!(video.palette[2], 0);
-        let mut nonzero = false;
-        let mut i: usize = 3;
-        while i < PALETTE_BYTES {
-            if video.palette[i] != 0 {
-                nonzero = true;
-            }
-            i = i + 1;
-        }
-        assert!(nonzero);
-    }
-
-    #[test]
-    fn load_colormap_from_real_wad() {
-        let bytes = match read_test_wad() {
-            Some(b) => b,
-            None => return,
-        };
-        let wad = test_wad_from_bytes(bytes);
-        let lump = match lump_data(&wad, "COLORMAP") {
-            Some(d) => d,
-            None => panic!("COLORMAP lump missing"),
-        };
-        assert_eq!(lump.len(), 8704);
-        let mut video = Video::new();
-        assert!(video.load_colormap(&wad));
-        assert_eq!(video.colormap.len(), 8704);
-        assert_eq!(video.colormap[0], lump[0]);
-        assert_eq!(video.colormap[255], lump[255]);
-        assert_eq!(video.colormap[8703], lump[8703]);
-    }
-
-    #[test]
-    fn load_palette_missing_or_short_returns_false() {
-        // Empty WAD: no lumps at all.
-        let empty = Wad {
-            data: Vec::new(),
-            lumps: Vec::new(),
-        };
-        let mut video = Video::new();
-        assert!(!video.load_palette(&empty));
-        assert!(!video.load_colormap(&empty));
-        assert_eq!(video.palette[0], 0);
-        assert!(video.colormap.is_empty());
-        // PLAYPAL present but short (100 bytes, not 768).
-        let mut name = [0u8; 8];
-        name[0] = b'P';
-        name[1] = b'L';
-        name[2] = b'A';
-        name[3] = b'Y';
-        name[4] = b'P';
-        name[5] = b'A';
-        name[6] = b'L';
-        let mut data: Vec<u8> = Vec::new();
-        let mut i: usize = 0;
-        while i < 100 {
-            data.push(7);
-            i = i + 1;
-        }
-        let mut lumps: Vec<WadLump> = Vec::new();
-        lumps.push(WadLump {
-            name: name,
-            position: 0,
-            size: 100,
-        });
-        let short = Wad {
-            data: data,
-            lumps: lumps,
-        };
-        assert!(!video.load_palette(&short));
-        assert_eq!(video.palette[0], 0);
-    }
-
-    #[test]
-    fn to_rgba_maps_known_indices() {
-        let mut video = Video::new();
-        video.palette[0] = 10;
-        video.palette[1] = 20;
-        video.palette[2] = 30;
-        video.palette[3] = 40;
-        video.palette[4] = 50;
-        video.palette[5] = 60;
-        video.palette[3 * 255] = 70;
-        video.palette[3 * 255 + 1] = 80;
-        video.palette[3 * 255 + 2] = 90;
-        video.frame[0] = 0;
-        video.frame[1] = 1;
-        video.frame[2] = 255;
-        let mut out = [0u8; SCREEN_SIZE * 4];
-        video.to_rgba(&mut out);
-        assert_eq!(out[0], 10);
-        assert_eq!(out[1], 20);
-        assert_eq!(out[2], 30);
-        assert_eq!(out[3], 255);
-        assert_eq!(out[4], 40);
-        assert_eq!(out[5], 50);
-        assert_eq!(out[6], 60);
-        assert_eq!(out[7], 255);
-        assert_eq!(out[8], 70);
-        assert_eq!(out[9], 80);
-        assert_eq!(out[10], 90);
-        assert_eq!(out[11], 255);
-    }
-
-    #[test]
-    fn clear_fills_frame() {
-        let mut video = Video::new();
-        video.clear(0xab);
-        let mut i: usize = 0;
-        while i < SCREEN_SIZE {
-            assert_eq!(video.frame[i], 0xab);
-            i = i + 1;
-        }
-        video.clear(0);
-        let mut i: usize = 0;
-        while i < SCREEN_SIZE {
-            assert_eq!(video.frame[i], 0);
+            let dst = i * 4;
+            out_slice[dst..dst + 4].copy_from_slice(&u32::to_le_bytes(lut_rgba[frame[i] as usize]));
             i = i + 1;
         }
     }

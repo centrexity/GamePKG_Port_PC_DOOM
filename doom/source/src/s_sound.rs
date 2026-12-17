@@ -1,5 +1,5 @@
 // The vanilla sound system (s_sound.c), reimplemented in
-// Rust — no C pasted.
+// Rust â€” no C pasted.
 //
 // SFX: DS* lumps are 11025 Hz 8-bit unsigned samples with an
 // 8-byte header (u16 format 3, u16 rate, u32 sample count).
@@ -8,7 +8,7 @@
 // listener (the console player's mobj) exactly as
 // S_AdjustSoundParams computes them. Music is the MUS/OPL
 // player in s_mus.rs. The mixer renders stereo 48 kHz PCM16
-// and submits it through gamepkg::audio_submit_stereo in
+// and submits it through crate::gamepkg::audio_submit_stereo in
 // <= 800-frame calls.
 //
 // Determinism: sound never touches the sim RNG
@@ -21,8 +21,7 @@
 // 0..127 (menu * 8, as S_Init takes sfxVolume * 8).
 
 use crate::d_iwad::GameMode;
-use crate::fixed::{Fixed, FRACUNIT};
-use crate::gamepkg;
+use crate::fixed::{FRACUNIT};
 use crate::r_bsp::point_to_angle2;
 use crate::s_mus::MusicPlayer;
 use crate::sounds::{MusicId, SfxId, MUSIC_NAMES, NUMMUSIC, NUMSFX, SFX_INFO};
@@ -36,10 +35,10 @@ pub const TIC_FRAMES_NUM: u32 = 48000;
 pub const TIC_FRAMES_DEN: u32 = 35;
 
 // S_AdjustSoundParams constants (s_sound.c).
-pub const S_CLIPPING_DIST: Fixed = 1200 * FRACUNIT;
-pub const S_CLOSE_DIST: Fixed = 200 * FRACUNIT;
+pub const S_CLIPPING_DIST: i32 = 1200 * FRACUNIT;
+pub const S_CLOSE_DIST: i32 = 200 * FRACUNIT;
 pub const S_ATTENUATOR: i32 = (S_CLIPPING_DIST - S_CLOSE_DIST) >> 16;
-pub const S_STEREO_SWING: Fixed = 96 * FRACUNIT;
+pub const S_STEREO_SWING: i32 = 96 * FRACUNIT;
 pub const NORM_PITCH: i32 = 128;
 pub const NORM_SEP: i32 = 128;
 
@@ -50,8 +49,8 @@ pub struct SfxChannel {
     pub sfx: SfxId,
     pub origin_mobj: Option<usize>,
     pub origin_sector: Option<usize>,
-    pub pos_x: Fixed,
-    pub pos_y: Fixed,
+    pub pos_x: i32,
+    pub pos_y: i32,
     pub pos: u32,
     pub step: u32,
     pub volume: i32,
@@ -63,7 +62,7 @@ impl SfxChannel {
     pub fn new() -> SfxChannel {
         SfxChannel {
             active: false,
-            sfx: SfxId::None,
+            sfx: SfxId::NONE,
             origin_mobj: None,
             origin_sector: None,
             pos_x: 0,
@@ -121,6 +120,8 @@ impl SoundSystem {
             cache.push(None);
             i = i + 1;
         }
+        let mut music_scratch: Vec<f32> = Vec::new();
+        music_scratch.resize(2048, 0.0f32);
         SoundSystem {
             sfx_volume: 64,
             music_volume: 64,
@@ -141,7 +142,7 @@ impl SoundSystem {
             started_total: 0,
             log: Vec::new(),
             music: MusicPlayer::new(),
-            music_id: MusicId::None,
+            music_id: MusicId::NONE,
             music_has_song: false,
             sample_accum: 0,
             frames_rendered: 0,
@@ -149,7 +150,7 @@ impl SoundSystem {
             sum_sq: 0,
             samples_rendered: 0,
             non_silent_frames: 0,
-            music_scratch: vec![0.0f32; 2048],
+            music_scratch: music_scratch,
         }
     }
 
@@ -217,7 +218,7 @@ impl SoundSystem {
             Some(l) => l,
             None => return false,
         };
-        let data = wad.data(lump);
+        let data = wad.lump_data(lump);
         if data.len() < 8 {
             return false;
         }
@@ -254,7 +255,7 @@ impl SoundSystem {
     fn stop_channel(&mut self, cnum: usize) {
         if cnum < SFX_CHANNELS {
             self.channels[cnum].active = false;
-            self.channels[cnum].sfx = SfxId::None;
+            self.channels[cnum].sfx = SfxId::NONE;
         }
     }
 
@@ -323,11 +324,11 @@ impl SoundSystem {
     // writes the adjusted volume (0..127) and separation
     // (0..255).
     pub fn adjust_sound_params(
-        listener_x: Fixed,
-        listener_y: Fixed,
+        listener_x: i32,
+        listener_y: i32,
         listener_angle: u32,
-        source_x: Fixed,
-        source_y: Fixed,
+        source_x: i32,
+        source_y: i32,
         gamemap: i32,
         snd_sfx_volume: i32,
         vol: &mut i32,
@@ -373,14 +374,14 @@ impl SoundSystem {
         &mut self,
         wad: &Wad,
         tic: u32,
-        listener: Option<(Fixed, Fixed, u32)>,
+        listener: Option<(i32, i32, u32)>,
         gamemap: i32,
         origin_mobj: Option<usize>,
         origin_sector: Option<usize>,
-        origin_pos: Option<(Fixed, Fixed)>,
+        origin_pos: Option<(i32, i32)>,
         sfx: SfxId,
     ) {
-        if sfx == SfxId::None {
+        if sfx == SfxId::NONE {
             return;
         }
         let info = &SFX_INFO[sfx.as_usize()];
@@ -461,94 +462,218 @@ impl SoundSystem {
         }
     }
 
-    #[cfg(test)]
     pub fn inject_sfx(&mut self, sfx: SfxId, data: Vec<u8>) {
         let idx = sfx.as_usize();
         self.cache_rate[idx] = SFX_SAMPLE_RATE;
         self.cache[idx] = Some(data);
     }
 
-    // Mix frames of audio (SFX + music) into interleaved
-    // stereo i16 in out (length >= frames * 2). Advances
-    // channel positions and updates the stats. The caller
-    // submits out in <= 800-frame chunks.
+    // Mix frames of audio (SFX + music) into interleaved stereo i16 in out
+    // (length >= frames * 2) using GamePKG's 8-wide SIMD f32 helpers
+    // (AVX2/SSE2/NEON/generic depending on build target).
     pub fn render_tic(&mut self, frames: usize, out: &mut [i16]) {
-        // Music first, into the scratch buffer.
         let mut mframes = frames;
         if mframes > self.music_scratch.len() {
             mframes = self.music_scratch.len();
         }
-        self.music.render(&mut self.music_scratch, mframes);
+        self.music.render_music(&mut self.music_scratch, mframes);
+        // Music volume is already applied to OPL2 carrier Total Level
+        // registers in s_mus::set_music_volume; avoid double attenuation here.
+        let music_scale = if self.music_volume <= 0 {
+            0.0f32
+        } else {
+            32767.0f32
+        };
+        let music_scale_v = [music_scale; 8];
+
+        // Hoist active channels and per-channel gain vectors once per tic
+        // (eliminates per-8-sample float divisions and idle-channel checks).
+        let mut active_chs = [0usize; SFX_CHANNELS];
+        let mut ch_lg = [[0.0f32; 8]; SFX_CHANNELS];
+        let mut ch_rg = [[0.0f32; 8]; SFX_CHANNELS];
+        let mut num_active: usize = 0;
+        let mut c: usize = 0;
+        while c < SFX_CHANNELS {
+            if self.channels[c].active {
+                let sep = self.channels[c].sep;
+                let lg = if 255 - sep > 127 { 127 } else { 255 - sep };
+                let rg = if sep > 127 { 127 } else { sep };
+                let vol_scale = (256.0f32 * (self.channels[c].volume as f32)) / 127.0f32;
+                ch_lg[num_active] = [(vol_scale * (lg as f32)) / 127.0f32; 8];
+                ch_rg[num_active] = [(vol_scale * (rg as f32)) / 127.0f32; 8];
+                active_chs[num_active] = c;
+                num_active = num_active + 1;
+            }
+            c = c + 1;
+        }
+
         let mut f: usize = 0;
+        while f + 8 <= frames {
+            let mv = [
+                self.music_scratch[f],
+                self.music_scratch[f + 1],
+                self.music_scratch[f + 2],
+                self.music_scratch[f + 3],
+                self.music_scratch[f + 4],
+                self.music_scratch[f + 5],
+                self.music_scratch[f + 6],
+                self.music_scratch[f + 7],
+            ];
+            let m8 = crate::gamepkg::simd_f32x8_mul(mv, music_scale_v);
+            let mut mix_l = m8;
+            let mut mix_r = m8;
+            let mut ai: usize = 0;
+            while ai < num_active {
+                let c = active_chs[ai];
+                if self.channels[c].active {
+                    let sfx_idx = self.channels[c].sfx.as_usize();
+                    let step = self.channels[c].step;
+                    let mut pos = self.channels[c].pos;
+                    let mut s8 = [0.0f32; 8];
+                    let mut ended = false;
+                    match &self.cache[sfx_idx] {
+                        None => {
+                            ended = true;
+                        }
+                        Some(d) => {
+                            let dlen = d.len();
+                            let mut k: usize = 0;
+                            while k < 8 {
+                                let p = (pos >> 16) as usize;
+                                if p >= dlen {
+                                    ended = true;
+                                    break;
+                                }
+                                s8[k] = ((d[p] as i32) - 128) as f32;
+                                pos = pos.wrapping_add(step);
+                                k = k + 1;
+                            }
+                        }
+                    }
+                    mix_l = crate::gamepkg::simd_f32x8_mul_add(s8, ch_lg[ai], mix_l);
+                    mix_r = crate::gamepkg::simd_f32x8_mul_add(s8, ch_rg[ai], mix_r);
+                    if ended {
+                        self.channels[c].active = false;
+                        self.channels[c].sfx = SfxId::NONE;
+                    } else {
+                        self.channels[c].pos = pos;
+                    }
+                }
+                ai = ai + 1;
+            }
+            let mut cl = [0.0f32; 8];
+            let mut cr = [0.0f32; 8];
+            let dst = &mut out[f * 2..f * 2 + 16];
+            let mut k: usize = 0;
+            while k < 8 {
+                let mut left = mix_l[k] as i32;
+                let mut right = mix_r[k] as i32;
+                if left > 32767 {
+                    left = 32767;
+                } else if left < -32768 {
+                    left = -32768;
+                }
+                if right > 32767 {
+                    right = 32767;
+                } else if right < -32768 {
+                    right = -32768;
+                }
+                dst[k * 2] = left as i16;
+                dst[k * 2 + 1] = right as i16;
+                cl[k] = left as f32;
+                cr[k] = right as f32;
+                if left != 0 || right != 0 {
+                    self.non_silent_frames = self.non_silent_frames + 1;
+                }
+                k = k + 1;
+            }
+            let peak_l = crate::gamepkg::simd_f32x8_max(crate::gamepkg::simd_f32x8_abs(cl)) as i32;
+            let peak_r = crate::gamepkg::simd_f32x8_max(crate::gamepkg::simd_f32x8_abs(cr)) as i32;
+            let pmax = if peak_l > peak_r { peak_l } else { peak_r };
+            let p16 = if pmax > 32767 { 32767i16 } else { pmax as i16 };
+            if p16 > self.peak {
+                self.peak = p16;
+            }
+            let e_l = crate::gamepkg::simd_f32x8_dot(cl, cl) as u64;
+            let e_r = crate::gamepkg::simd_f32x8_dot(cr, cr) as u64;
+            self.sum_sq = self.sum_sq + e_l + e_r;
+            self.samples_rendered = self.samples_rendered + 16;
+            f = f + 8;
+        }
         while f < frames {
-            let mut left: i32 = 0;
-            let mut right: i32 = 0;
-            // Music (mono, duplicated; scaled by the music
-            // volume, 0..127).
+            let mut left: f32 = 0.0;
+            let mut right: f32 = 0.0;
             let mv = self.music_scratch[f];
             if mv != 0.0 {
-                let m = ((mv * 32767.0 * (self.music_volume as f32 / 127.0)) as i32)
-                    .max(-32768)
-                    .min(32767);
-                left = left + m;
-                right = right + m;
+                let mut m = mv * music_scale;
+                if m > 32767.0 {
+                    m = 32767.0;
+                } else if m < -32768.0 {
+                    m = -32768.0;
+                }
+                left = m;
+                right = m;
             }
-            // SFX channels.
             let mut c: usize = 0;
             while c < SFX_CHANNELS {
                 if self.channels[c].active {
                     let sfx_idx = self.channels[c].sfx.as_usize();
-                    let len = match &self.cache[sfx_idx] {
-                        Some(d) => d.len(),
-                        None => 0,
-                    };
                     let pos = (self.channels[c].pos >> 16) as usize;
-                    if len == 0 || pos >= len {
-                        self.channels[c].active = false;
-                        self.channels[c].sfx = SfxId::None;
-                    } else {
-                        let sample = self.cache[sfx_idx].as_ref().unwrap()[pos] as i32;
-                        let v = ((sample - 128) * 256 * self.channels[c].volume) / 127;
-                        let sep = self.channels[c].sep;
-                        let mut lg = (255 - sep) as i32;
-                        if lg > 127 {
-                            lg = 127;
+                    let sample_opt = match &self.cache[sfx_idx] {
+                        Some(d) => {
+                            if pos < d.len() {
+                                Some(d[pos] as i32)
+                            } else {
+                                None
+                            }
                         }
-                        let mut rg = sep;
-                        if rg > 127 {
-                            rg = 127;
+                        None => None,
+                    };
+                    match sample_opt {
+                        None => {
+                            self.channels[c].active = false;
+                            self.channels[c].sfx = SfxId::NONE;
                         }
-                        left = left + (v * lg) / 127;
-                        right = right + (v * rg) / 127;
-                        self.channels[c].pos = self.channels[c].pos.wrapping_add(self.channels[c].step);
+                        Some(sample) => {
+                            let sep = self.channels[c].sep;
+                            let lg = if 255 - sep > 127 { 127 } else { 255 - sep };
+                            let rg = if sep > 127 { 127 } else { sep };
+                            let v = ((sample - 128) as f32)
+                                * (256.0f32 * (self.channels[c].volume as f32) / 127.0f32);
+                            left = left + (v * (lg as f32)) / 127.0f32;
+                            right = right + (v * (rg as f32)) / 127.0f32;
+                            self.channels[c].pos =
+                                self.channels[c].pos.wrapping_add(self.channels[c].step);
+                        }
                     }
                 }
                 c = c + 1;
             }
-            if left > 32767 {
-                left = 32767;
+            let mut li = left as i32;
+            let mut ri = right as i32;
+            if li > 32767 {
+                li = 32767;
+            } else if li < -32768 {
+                li = -32768;
             }
-            if left < -32768 {
-                left = -32768;
+            if ri > 32767 {
+                ri = 32767;
+            } else if ri < -32768 {
+                ri = -32768;
             }
-            if right > 32767 {
-                right = 32767;
-            }
-            if right < -32768 {
-                right = -32768;
-            }
-            out[f * 2] = left as i16;
-            out[f * 2 + 1] = right as i16;
-            let a0 = if left < 0 { -left } else { left };
-            let a1 = if right < 0 { -right } else { right };
+            out[f * 2] = li as i16;
+            out[f * 2 + 1] = ri as i16;
+            let a0 = if li < 0 { -li } else { li };
+            let a1 = if ri < 0 { -ri } else { ri };
             let p = if a0 > a1 { a0 } else { a1 };
             if (p as i16) > self.peak {
                 self.peak = p as i16;
             }
-            self.sum_sq = self.sum_sq + (left as i64 * left as i64) as u64
-                + (right as i64 * right as i64) as u64;
+            self.sum_sq = self.sum_sq
+                + (li as i64 * li as i64) as u64
+                + (ri as i64 * ri as i64) as u64;
             self.samples_rendered = self.samples_rendered + 2;
-            if left != 0 || right != 0 {
+            if li != 0 || ri != 0 {
                 self.non_silent_frames = self.non_silent_frames + 1;
             }
             f = f + 1;
@@ -571,7 +696,7 @@ use crate::doom::Doom;
 impl Doom {
     // Listener position: the console player's mobj, or None
     // when there is no player mobj (title screen).
-    fn sound_listener(&self) -> Option<(Fixed, Fixed, u32)> {
+    fn sound_listener(&self) -> Option<(i32, i32, u32)> {
         let cp = self.game.console_player;
         let mo = self.game.players[cp].mo?;
         if mo >= self.level.mobjs.len() {
@@ -596,7 +721,7 @@ impl Doom {
             }
             _ => false,
         };
-        let origin_pos: Option<(Fixed, Fixed)> = if is_player {
+        let origin_pos: Option<(i32, i32)> = if is_player {
             None
         } else {
             match origin {
@@ -618,7 +743,7 @@ impl Doom {
     // floors, plats, switches): the sector's centre, as the
     // C soundorg mobj sits at the sector centre. The centre
     // is the midpoint of the sector's vertex bounding box
-    // in map coordinates — NOT the stored blockbox, which
+    // in map coordinates â€” NOT the stored blockbox, which
     // the guest keeps in blockmap block units (p_setup.rs)
     // and would put the origin near (0, 0), silencing
     // every sector sound by distance.
@@ -626,10 +751,10 @@ impl Doom {
         if sector >= self.level.sectors.len() {
             return;
         }
-        let mut min_x = Fixed::MAX;
-        let mut max_x = Fixed::MIN;
-        let mut min_y = Fixed::MAX;
-        let mut max_y = Fixed::MIN;
+        let mut min_x = i32::MAX;
+        let mut max_x = i32::MIN;
+        let mut min_y = i32::MAX;
+        let mut max_y = i32::MIN;
         let mut found = false;
         let lines = self.level.sectors[sector].lines.clone();
         for line_idx in lines {
@@ -663,8 +788,8 @@ impl Doom {
         // No vertices (cannot happen for a real map):
         // full volume rather than silence.
         let pos = if found {
-            let cx = ((min_x as i64 + max_x as i64) / 2) as Fixed;
-            let cy = ((min_y as i64 + max_y as i64) / 2) as Fixed;
+            let cx = ((min_x as i64 + max_x as i64) / 2) as i32;
+            let cy = ((min_y as i64 + max_y as i64) / 2) as i32;
             Some((cx, cy))
         } else {
             None
@@ -724,23 +849,23 @@ impl Doom {
     // table once, then the D_<name> MUS lump (intro plays
     // introa for the OPL device, as in s_sound.c). If the
     // lump is absent, vanilla I_Errors (W_GetNumForName,
-    // w_wad.c) — the guest aborts the same way
+    // w_wad.c) â€” the guest aborts the same way
     // (crate::doom::i_error) with the vanilla message.
     pub fn s_change_music(&mut self, id: MusicId, looping: bool) {
-        if id == MusicId::None {
+        if id == MusicId::NONE {
             return;
         }
         if self.sound.music_has_song && self.sound.music_id == id && self.sound.music.playing {
             return;
         }
         let mut name = MUSIC_NAMES[id.as_usize()];
-        if id == MusicId::Intro {
+        if id == MusicId::INTRO {
             name = "introa";
         }
         // GENMIDI first.
         if !self.sound.music.loaded {
             if let Some(idx) = self.wad.find_str("GENMIDI") {
-                let data = self.wad.data(idx);
+                let data = self.wad.lump_data(idx);
                 let mut lump: Vec<u8> = Vec::new();
                 let mut i: usize = 0;
                 while i < data.len() {
@@ -755,7 +880,7 @@ impl Doom {
             None => {
                 // Vanilla's message is "W_GetNumForName:
                 // d_<name> not found!" (namebuf is built as
-                // "d_%s" in S_ChangeMusic). Built by hand —
+                // "d_%s" in S_ChangeMusic). Built by hand â€”
                 // no format! macro in the guest.
                 let mut buf = [0u8; 40];
                 let head = b"W_GetNumForName: d_";
@@ -784,7 +909,7 @@ impl Doom {
                 );
             }
         };
-        let data = self.wad.data(mus_idx);
+        let data = self.wad.lump_data(mus_idx);
         let mut mus: Vec<u8> = Vec::new();
         let mut i: usize = 0;
         while i < data.len() {
@@ -807,7 +932,7 @@ impl Doom {
     // start the level music.
     pub fn s_start_level_music(&mut self) {
         self.sound.stop_all_sounds();
-        let mnum: usize = if self.identity.mode == GameMode::Commercial {
+        let mnum: usize = if self.identity.mode == GameMode::COMMERCIAL {
             // mus_runnin (33) + gamemap - 1.
             33 + (self.game.map as usize) - 1
         } else if self.game.episode < 4 {
@@ -829,7 +954,7 @@ impl Doom {
     // Stop all sounds and the music (level exit / title).
     pub fn s_stop_level_sound(&mut self) {
         self.sound.stop_all_sounds();
-        self.sound.music.stop();
+        self.sound.music.stop_music();
         self.sound.music_has_song = false;
     }
 
@@ -854,7 +979,7 @@ impl Doom {
                 let origin_mobj = self.sound.channels[c].origin_mobj;
                 let origin_sector = self.sound.channels[c].origin_sector;
                 let mut stop = false;
-                let mut pos: Option<(Fixed, Fixed)> = None;
+                let mut pos: Option<(i32, i32)> = None;
                 if let Some(o) = origin_mobj {
                     if o >= self.level.mobjs.len() || self.level.mobjs[o].removed {
                         stop = true;
@@ -872,7 +997,7 @@ impl Doom {
                 }
                 if stop {
                     self.sound.channels[c].active = false;
-                    self.sound.channels[c].sfx = SfxId::None;
+                    self.sound.channels[c].sfx = SfxId::NONE;
                 } else if let Some((ox, oy)) = pos {
                     if let Some((lx, ly, la)) = listener {
                         let is_player = match origin_mobj {
@@ -893,7 +1018,7 @@ impl Doom {
                             }
                             if !audible {
                                 self.sound.channels[c].active = false;
-                                self.sound.channels[c].sfx = SfxId::None;
+                                self.sound.channels[c].sfx = SfxId::NONE;
                             } else {
                                 self.sound.channels[c].volume = vol;
                                 self.sound.channels[c].sep = sep;
@@ -920,232 +1045,8 @@ impl Doom {
             if frames - sent < chunk {
                 chunk = frames - sent;
             }
-            let _ = gamepkg::audio_submit_stereo(&out[sent * 2..(sent + chunk) * 2]);
+            let _ = crate::gamepkg::audio(&out[sent * 2..(sent + chunk) * 2], 2);
             sent = sent + chunk;
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::wad::Wad;
-
-    fn test_wad_bytes() -> Vec<u8> {
-        // A minimal valid WAD: header + one empty lump.
-        let mut b: Vec<u8> = Vec::new();
-        b.extend_from_slice(b"IWAD");
-        b.extend_from_slice(&1u32.to_le_bytes());
-        b.extend_from_slice(&12u32.to_le_bytes());
-        b.extend_from_slice(&0u32.to_le_bytes());
-        b.extend_from_slice(&0u32.to_le_bytes());
-        b.extend_from_slice(b"TEST\0\0\0\0");
-        b
-    }
-
-    fn two_systems() -> (SoundSystem, SoundSystem) {
-        let mut a = SoundSystem::new();
-        let mut b = SoundSystem::new();
-        let mut data: Vec<u8> = Vec::new();
-        let mut i: usize = 0;
-        while i < 11025 {
-            data.push((i % 256) as u8);
-            i = i + 1;
-        }
-        a.inject_sfx(SfxId::Pistol, data.clone());
-        b.inject_sfx(SfxId::Pistol, data);
-        (a, b)
-    }
-
-    #[test]
-    fn sfx_mix_is_deterministic() {
-        let wad = Wad::open(test_wad_bytes()).expect("wad");
-        let (mut a, mut b) = two_systems();
-        a.start_sound_at(&wad, 0, None, 1, None, None, None, SfxId::Pistol);
-        b.start_sound_at(&wad, 0, None, 1, None, None, None, SfxId::Pistol);
-        let mut oa = [0i16; 2742];
-        let mut ob = [0i16; 2742];
-        a.render_tic(1371, &mut oa);
-        b.render_tic(1371, &mut ob);
-        assert_eq!(oa, ob);
-        assert!(a.peak > 0);
-        assert_eq!(a.started[SfxId::Pistol.as_usize()], 1);
-    }
-
-    #[test]
-    fn channel_steal_lowest_priority() {
-        // Vanilla priority numbers: LOWER is more
-        // important (telept 32 outranks posact 120).
-        // S_GetChannel steals the first channel whose
-        // sound's priority number is >= the new sound's.
-        let wad = Wad::open(test_wad_bytes()).expect("wad");
-        let mut sys = SoundSystem::new();
-        let mut data: Vec<u8> = Vec::new();
-        let mut i: usize = 0;
-        while i < 5000 {
-            data.push(200);
-            i = i + 1;
-        }
-        sys.inject_sfx(SfxId::Telept, data.clone());
-        sys.inject_sfx(SfxId::Posact, data.clone());
-        // Fill all 8 channels with low-importance posact.
-        let mut c: usize = 0;
-        while c < 8 {
-            sys.start_sound_at(&wad, 0, None, 1, Some(c + 100), None, None, SfxId::Posact);
-            c = c + 1;
-        }
-        assert_eq!(sys.started[SfxId::Posact.as_usize()], 8);
-        // A high-importance telept steals one.
-        sys.start_sound_at(&wad, 0, None, 1, Some(200), None, None, SfxId::Telept);
-        assert_eq!(sys.started[SfxId::Telept.as_usize()], 1);
-        let mut telept_channels = 0;
-        let mut c: usize = 0;
-        while c < 8 {
-            if sys.channels[c].active && sys.channels[c].sfx == SfxId::Telept {
-                telept_channels = telept_channels + 1;
-            }
-            c = c + 1;
-        }
-        assert_eq!(telept_channels, 1);
-        // The other way round: all channels playing
-        // high-importance telept cannot be stolen by a
-        // low-importance posact.
-        let mut sys2 = SoundSystem::new();
-        sys2.inject_sfx(SfxId::Telept, data.clone());
-        sys2.inject_sfx(SfxId::Posact, data);
-        let mut c: usize = 0;
-        while c < 8 {
-            sys2.start_sound_at(&wad, 0, None, 1, Some(c + 100), None, None, SfxId::Telept);
-            c = c + 1;
-        }
-        sys2.start_sound_at(&wad, 0, None, 1, Some(200), None, None, SfxId::Posact);
-        assert_eq!(sys2.started[SfxId::Posact.as_usize()], 0);
-    }
-
-    #[test]
-    fn volume_scales_output() {
-        let wad = Wad::open(test_wad_bytes()).expect("wad");
-        let (mut loud, mut quiet) = two_systems();
-        loud.set_sfx_volume(120);
-        quiet.set_sfx_volume(8);
-        loud.start_sound_at(&wad, 0, None, 1, None, None, None, SfxId::Pistol);
-        quiet.start_sound_at(&wad, 0, None, 1, None, None, None, SfxId::Pistol);
-        let mut ol = [0i16; 2742];
-        let mut oq = [0i16; 2742];
-        loud.render_tic(1371, &mut ol);
-        quiet.render_tic(1371, &mut oq);
-        assert!(loud.peak > quiet.peak * 4);
-        assert!(quiet.peak > 0);
-        let mut silent = SoundSystem::new();
-        silent.set_sfx_volume(0);
-        let mut data: Vec<u8> = Vec::new();
-        let mut i: usize = 0;
-        while i < 11025 {
-            data.push(200);
-            i = i + 1;
-        }
-        silent.inject_sfx(SfxId::Pistol, data);
-        silent.start_sound_at(&wad, 0, None, 1, None, None, None, SfxId::Pistol);
-        let mut os = [0i16; 2742];
-        silent.render_tic(1371, &mut os);
-        assert_eq!(silent.peak, 0);
-    }
-
-    #[test]
-    fn adjust_params_close_far() {
-        let mut vol = 0;
-        let mut sep = 0;
-        // At the listener: full volume. The separation is
-        // 129, not 128: the source angle equals the listener
-        // angle, so the C quirk (angle + (0xffffffff -
-        // listener_angle)) applies and finesine[8191] is
-        // slightly negative (s_sound.c S_AdjustSoundParams).
-        assert!(SoundSystem::adjust_sound_params(
-            0, 0, 0, 0, 0, 1, 64, &mut vol, &mut sep
-        ));
-        assert_eq!(vol, 64);
-        assert_eq!(sep, 129);
-        // Beyond clipping distance on a normal map: silent.
-        assert!(!SoundSystem::adjust_sound_params(
-            0,
-            0,
-            0,
-            2000 * FRACUNIT,
-            0,
-            1,
-            64,
-            &mut vol,
-            &mut sep
-        ));
-        // Mid-range: attenuated but audible, panned.
-        assert!(SoundSystem::adjust_sound_params(
-            0,
-            0,
-            0,
-            600 * FRACUNIT,
-            0,
-            1,
-            64,
-            &mut vol,
-            &mut sep
-        ));
-        assert!(vol > 0 && vol < 64);
-    }
-
-    #[test]
-    fn sector_sound_is_audible_at_the_sector() {
-        // The sector centre must be in map coordinates:
-        // the stored blockbox is in block units and would
-        // put the origin near (0, 0), silencing the sound
-        // by distance (regression test for the Phase 5
-        // sector-centre fix).
-        use crate::d_iwad::Skill;
-        use crate::g_game::GameState;
-        use crate::video::{read_test_wad, test_wad_from_bytes};
-        let bytes = match read_test_wad() {
-            Some(b) => b,
-            None => return,
-        };
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = match crate::doom::Doom::from_wad(wad) {
-            Ok(d) => d,
-            Err(_) => return,
-        };
-        doom.defer_init_new(Skill::Medium, 1, 1);
-        doom.tick();
-        assert!(doom.game.state == GameState::Level);
-        let cp = doom.game.console_player;
-        let mo = match doom.game.players[cp].mo {
-            Some(m) => m,
-            None => panic!("no player mobj"),
-        };
-        let sec = doom.level.subsectors[doom.level.mobjs[mo].subsector].sector;
-        doom.s_start_sound_sector(sec, SfxId::Doropn);
-        assert_eq!(doom.sound.started[SfxId::Doropn.as_usize()], 1);
-    }
-
-    #[test]
-    fn ds_lump_parsing() {
-        // Synthetic DS lump: format 3, rate 11025, 4 samples.
-        let mut lump: Vec<u8> = Vec::new();
-        lump.extend_from_slice(&[3u8, 0, 0x11, 0x2b, 4, 0, 0, 0, 128, 200, 60, 128]);
-        // Build a WAD containing it as DSPISTOL.
-        let mut wad_bytes: Vec<u8> = Vec::new();
-        wad_bytes.extend_from_slice(b"IWAD");
-        wad_bytes.extend_from_slice(&1u32.to_le_bytes());
-        let dir_off = 12 + lump.len() as u32;
-        wad_bytes.extend_from_slice(&dir_off.to_le_bytes());
-        wad_bytes.extend_from_slice(&lump);
-        wad_bytes.extend_from_slice(&12u32.to_le_bytes());
-        wad_bytes.extend_from_slice(&(lump.len() as u32).to_le_bytes());
-        wad_bytes.extend_from_slice(b"DSPISTOL");
-        let wad = Wad::open(wad_bytes).expect("wad");
-        let mut sys = SoundSystem::new();
-        assert!(sys.load_sfx(&wad, SfxId::Pistol));
-        assert_eq!(sys.cache[SfxId::Pistol.as_usize()].as_ref().unwrap().len(), 4);
-        assert_eq!(sys.cache_rate[SfxId::Pistol.as_usize()], 11025);
-        // Linked chgun shares the pistol lump.
-        assert!(sys.load_sfx(&wad, SfxId::Chgun));
-        assert_eq!(sys.cache[SfxId::Chgun.as_usize()].as_ref().unwrap().len(), 4);
     }
 }

@@ -1,6 +1,6 @@
 // The DOOM engine state.
 //
-// All engine state lives here (no `static mut` — it needs unsafe).
+// All engine state lives here (no `static mut` â€” it needs unsafe).
 // Subsystems are separate modules (wad, zone, random, video, input)
 // whose state is owned by this struct; the game core (d_main,
 // g_game, m_menu, hu_stuff) is here in phase 2, and gameplay
@@ -15,18 +15,12 @@
 use crate::d_iwad::{identify_game, GameIdentity};
 use crate::g_game::Game;
 use crate::hu_stuff::Hu;
-use crate::input;
 use crate::m_config::Config;
 use crate::m_menu::{key_char, Menu};
 use crate::p_mapdata::Level;
 use crate::r_defs::RData;
 use crate::r_main::Render;
-use crate::random;
 use crate::s_sound::SoundSystem;
-use crate::v_video;
-use crate::video;
-use crate::wad;
-use crate::zone;
 
 // I_Error (i_system.c): vanilla prints the message, runs its
 // exit funcs and terminates the game process. The guest has no
@@ -35,22 +29,26 @@ use crate::zone;
 // terminates, as vanilla's I_Error terminates it, and the
 // panic message is the vanilla message (visible in the dev
 // harness stderr; in a package the host reports the abort).
-// Use only where vanilla I_Errors — never for recoverable
+// Use only where vanilla I_Errors â€” never for recoverable
 // conditions. (Precedent: p_mobj.rs panics on internal
 // invariants that cannot happen; p_inter.rs / p_enemy.rs
 // degrade gracefully at I_Error sites that are unreachable
 // for real data. The two sites below are reachable vanilla
 // I_Errors, so they abort instead of silently diverging.)
 pub fn i_error(msg: &str) -> ! {
-    panic!("{}", msg);
+    let _ = crate::gamepkg::diagnostic_bytes(3, 1, msg.as_bytes());
+    let trap = [0u8; 1];
+    let idx = msg.len().wrapping_add(2);
+    let _ = trap[idx];
+    loop {}
 }
 
 pub struct Doom {
-    pub wad: wad::Wad,
-    pub zone: zone::Zone,
-    pub random: random::Random,
-    pub video: video::Video,
-    pub keys: input::DoomKeys,
+    pub wad: crate::wad::Wad,
+    pub zone: crate::zone::Zone,
+    pub random: crate::random::Random,
+    pub video: crate::video::Video,
+    pub keys: crate::input::DoomKeys,
     pub tic: u32,
     pub time_ms: u32,
     pub identity: GameIdentity,
@@ -62,7 +60,7 @@ pub struct Doom {
     // Renderer (phase 4): per-frame render state and the
     // loaded render data (textures, flats, sprites).
     // Boxed: Render is ~211 KB (visplanes, light tables),
-    // and a Doom on the stack must stay small — the
+    // and a Doom on the stack must stay small â€” the
     // save/load round-trip test holds two Dooms plus a
     // third under construction, which overflows the 8 MB
     // test stack with Render inline (same fix as Blast
@@ -72,7 +70,7 @@ pub struct Doom {
     // Sound (phase 5): SFX channels, the MUS/OPL music
     // player, volumes and mix stats.
     pub sound: SoundSystem,
-    // Config (phase 5): default.cfg contents — bindings,
+    // Config (phase 5): default.cfg contents â€” bindings,
     // volumes, screen size, messages, detail, gamma.
     pub config: Config,
     // Cached tick-save blob (phase 5): the host blob read
@@ -99,11 +97,17 @@ pub struct Doom {
     // state is unaffected; verified by identical sim_hash
     // on the pinned drives. Never set by the guest path.
     pub fast: bool,
+    // Interactive live runtime mode: when true, screen melt wipes animate
+    // one 35 Hz frame per present instead of collapsing into a single tic.
+    // Headless tests and doom-dev keep this false for 1-frame-per-tic hashes.
+    pub live_wipe: bool,
+    pub mouse_dx: i32,
+    pub mouse_dy: i32,
 }
 
 impl Doom {
-    pub fn new(wad_bytes: Vec<u8>) -> Result<Doom, wad::WadError> {
-        let wad = wad::Wad::open(wad_bytes)?;
+    pub fn new(wad_bytes: Vec<u8>) -> Result<Doom, crate::wad::WadError> {
+        let wad = crate::wad::Wad::open(wad_bytes)?;
         let mut doom = Doom::from_wad(wad)?;
         doom.start_title();
         Ok(doom)
@@ -113,28 +117,28 @@ impl Doom {
     // vanilla calls G_DeferedPlayDemo and D_DoomLoop directly
     // without D_StartTitle, so a demo deferred before the
     // first tic is not clobbered by the attract advance).
-    pub fn new_no_title(wad_bytes: Vec<u8>) -> Result<Doom, wad::WadError> {
-        let wad = wad::Wad::open(wad_bytes)?;
+    pub fn new_no_title(wad_bytes: Vec<u8>) -> Result<Doom, crate::wad::WadError> {
+        let wad = crate::wad::Wad::open(wad_bytes)?;
         Doom::from_wad(wad)
     }
 
     // The testable half of Doom::new: build from an
     // already-opened WAD. Does not start the title; the
     // caller starts it (Doom::new) or defers a demo instead.
-    pub fn from_wad(wad: wad::Wad) -> Result<Doom, wad::WadError> {
+    pub fn from_wad(wad: crate::wad::Wad) -> Result<Doom, crate::wad::WadError> {
         let identity = match identify_game(&wad) {
             Some(id) => id,
-            None => return Err(wad::WadError::UnknownIwad),
+            None => return Err(crate::wad::WadError::UNKNOWNIWAD),
         };
-        let mut video = video::Video::new();
+        let mut video = crate::video::Video::new();
         video.load_palette(&wad);
         video.load_colormap(&wad);
         let mut doom = Doom {
             wad: wad,
-            zone: zone::Zone::new(16 * 1024 * 1024),
-            random: random::Random::new(),
+            zone: crate::zone::Zone::new(16 * 1024 * 1024),
+            random: crate::random::Random::new(),
             video: video,
-            keys: input::DoomKeys::new(),
+            keys: crate::input::DoomKeys::new(),
             tic: 0,
             time_ms: 0,
             identity: identity,
@@ -156,6 +160,9 @@ impl Doom {
             cheats: crate::m_cheat::Cheats::new(),
             endoom_shown: false,
             fast: false,
+            live_wipe: false,
+            mouse_dx: 0,
+            mouse_dy: 0,
         };
         doom.menu_init();
         doom.hu_init();
@@ -163,17 +170,36 @@ impl Doom {
         // from the host tick-save blob, if one exists.
         doom.load_persisted_config();
         // R_Init (r_main.c): once at startup, before the
-        // first level loads — render data, sprite defs,
+        // first level loads â€” render data, sprite defs,
         // light tables, sky map, translation tables, and
         // the 320x168 view size. The WAD is open and the
         // palette / colormap are loaded above.
         crate::r_main::init_render(&mut doom);
         // P_Init (p_setup.c): the flat/texture animation
         // list, built from the WAD once at startup (after
-        // R_InitTextures — init_render above filled the
+        // R_InitTextures â€” init_render above filled the
         // texture/flat tables init_pic_anims looks up).
         crate::p_spec::init_pic_anims(&mut doom);
         Ok(doom)
+    }
+
+    pub fn set_render_scale(&mut self, scale: u32) {
+        let s = if scale < 1 {
+            1usize
+        } else if scale > 4 {
+            4usize
+        } else {
+            scale as usize
+        };
+        if self.video.scale == s
+            && self.video.width == crate::video::SCREEN_W * s
+            && self.render.scale == s as i32
+        {
+            return;
+        }
+        self.video.resize(s);
+        self.render.scale = s as i32;
+        self.apply_view_size();
     }
 
     // One 35 Hz game tic (d_loop.c TryRunTics + D_Display):
@@ -232,13 +258,13 @@ impl Doom {
     // through D_PageDrawer in tick().
     pub fn render_title(&mut self) {
         if let Some(idx) = self.wad.find_str("TITLEPIC") {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, 0, 0, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
     }
 
     // Simulation-state hash (dev / determinism only): FNV-1a
-    // over the live sim state — leveltime, the totals, the
+    // over the live sim state â€” leveltime, the totals, the
     // console player's position / health / ammo / counts, and
     // every live mobj's type, position, health and state. Two
     // runs of the same input must print the same hash. The
@@ -292,7 +318,7 @@ impl Doom {
 
 // One FNV-1a step over a u32, little-endian bytes first.
 fn mix_u32(mut h: u32, v: u32) -> u32 {
-    let b = v.to_le_bytes();
+    let b = u32::to_le_bytes(v);
     let mut i: usize = 0;
     while i < 4 {
         h = (h ^ (b[i] as u32)).wrapping_mul(0x01000193);

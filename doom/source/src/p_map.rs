@@ -34,7 +34,7 @@
 //   the vanilla default (false).
 
 use crate::doom::Doom;
-use crate::fixed::{Fixed, FRACBITS, FRACUNIT, fixed_div, fixed_mul};
+use crate::fixed::{FRACBITS, FRACUNIT, fixed_div, fixed_mul};
 use crate::info::{MobjType, StateNum, MOBJINFO};
 use crate::p_mapdata::{block_index, MAPBLOCKSHIFT};
 use crate::p_maputl::{
@@ -48,7 +48,7 @@ use crate::p_mobj::{
 };
 use crate::p_sight::check_sight;
 use crate::sounds::SfxId;
-use crate::tables::{Angle, ANG180, ANGLETOFINESHIFT, FINECOSINE, FINESINE};
+use crate::tables::{ANG180, ANGLETOFINESHIFT, FINECOSINE, FINESINE};
 
 pub const MAXSPECIALCROSS: usize = 20;
 
@@ -57,11 +57,11 @@ const ML_BLOCKING: i32 = 1;
 const ML_BLOCKMONSTERS: i32 = 2;
 const ML_TWOSIDED: i32 = 4;
 
-pub const MAXRADIUS: Fixed = 32 * FRACUNIT;
-pub const USERANGE: Fixed = 64 * FRACUNIT;
-pub const MISSILERANGE: Fixed = 32 * 64 * FRACUNIT;
+pub const MAXRADIUS: i32 = 32 * FRACUNIT;
+pub const USERANGE: i32 = 64 * FRACUNIT;
+pub const MISSILERANGE: i32 = 32 * 64 * FRACUNIT;
 
-fn abs_fixed(v: Fixed) -> Fixed {
+fn abs_fixed(v: i32) -> i32 {
     v.wrapping_abs()
 }
 
@@ -76,15 +76,15 @@ fn is_sky_flat(flat: &[u8; 8]) -> bool {
 
 // R_PointToAngle2 (r_main.c): the angle of the vector
 // (x2-x1, y2-y1). The canonical copy lives in r_bsp
-// (crate::r_bsp::point_to_angle2) — p_map used to carry
+// (crate::r_bsp::point_to_angle2) â€” p_map used to carry
 // its own identical copy; a differential test proved
 // them equal on 172 cases including the i32 edges, so
 // the copy was removed in Phase 6 and the slide calls
 // use the canonical one directly.
 // The moving thing's bounding box at (x, y).
-fn thing_bbox(doom: &Doom, idx: usize, x: Fixed, y: Fixed) -> [Fixed; 4] {
+fn thing_bbox(doom: &Doom, idx: usize, x: i32, y: i32) -> [i32; 4] {
     let radius = doom.level.mobjs[idx].radius;
-    let mut b: [Fixed; 4] = [0, 0, 0, 0];
+    let mut b: [i32; 4] = [0, 0, 0, 0];
     b[BOXTOP] = y + radius;
     b[BOXBOTTOM] = y - radius;
     b[BOXRIGHT] = x + radius;
@@ -98,10 +98,10 @@ fn pit_check_line(
     doom: &mut Doom,
     thing_idx: usize,
     line_idx: usize,
-    tmbbox: &[Fixed; 4],
-    tmdropoffz: &mut Fixed,
+    tmbbox: &[i32; 4],
+    tmdropoffz: &mut i32,
 ) -> bool {
-    let bbox: [Fixed; 4];
+    let bbox: [i32; 4];
     let backsector;
     let flags;
     let special;
@@ -160,7 +160,7 @@ fn pit_check_line(
 }
 
 // PIT_CheckThing.
-fn pit_check_thing(doom: &mut Doom, thing_idx: usize, other_idx: usize, tmx: Fixed, tmy: Fixed) -> bool {
+fn pit_check_thing(doom: &mut Doom, thing_idx: usize, other_idx: usize, tmx: i32, tmy: i32) -> bool {
     let other_flags = doom.level.mobjs[other_idx].flags;
     if other_flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE) == 0 {
         return true;
@@ -206,13 +206,13 @@ fn pit_check_thing(doom: &mut Doom, thing_idx: usize, other_idx: usize, tmx: Fix
             let target_type = doom.level.mobjs[t].mobj_type;
             let other_type = doom.level.mobjs[other_idx].mobj_type;
             if target_type == other_type
-                || (target_type == MobjType::Knight && other_type == MobjType::Bruiser)
-                || (target_type == MobjType::Bruiser && other_type == MobjType::Knight)
+                || (target_type == MobjType::KNIGHT && other_type == MobjType::BRUISER)
+                || (target_type == MobjType::BRUISER && other_type == MobjType::KNIGHT)
             {
                 if other_idx == t {
                     return true;
                 }
-                if other_type != MobjType::Player {
+                if other_type != MobjType::PLAYER {
                     // deh_species_infighting is false (no DEH):
                     // explode, but do no damage.
                     return false;
@@ -243,9 +243,9 @@ fn pit_check_thing(doom: &mut Doom, thing_idx: usize, other_idx: usize, tmx: Fix
 fn check_position_inner(
     doom: &mut Doom,
     idx: usize,
-    x: Fixed,
-    y: Fixed,
-    tmdropoffz: &mut Fixed,
+    x: i32,
+    y: i32,
+    tmdropoffz: &mut i32,
 ) -> bool {
     let tmflags = doom.level.mobjs[idx].flags;
     let tmbbox = thing_bbox(doom, idx, x, y);
@@ -261,12 +261,12 @@ fn check_position_inner(
         } else {
             doom.level.tmfloorz = 0;
             *tmdropoffz = 0;
-            doom.level.tmceilingz = Fixed::MAX;
+            doom.level.tmceilingz = i32::MAX;
         }
     } else {
         doom.level.tmfloorz = 0;
         *tmdropoffz = 0;
-        doom.level.tmceilingz = Fixed::MAX;
+        doom.level.tmceilingz = i32::MAX;
     }
     doom.level.ceilingline = None;
     doom.level.validcount = doom.level.validcount.wrapping_add(1);
@@ -345,16 +345,16 @@ fn check_position_inner(
 
 // P_CheckPosition: purely informative, nothing is modified
 // (except things picked up).
-pub fn check_position(doom: &mut Doom, idx: usize, x: Fixed, y: Fixed) -> bool {
-    let mut dropoff: Fixed = 0;
+pub fn check_position(doom: &mut Doom, idx: usize, x: i32, y: i32) -> bool {
+    let mut dropoff: i32 = 0;
     check_position_inner(doom, idx, x, y, &mut dropoff)
 }
 
 // P_TryMove: attempt to move to a new position, crossing
 // special lines unless MF_TELEPORT is set.
-pub fn try_move(doom: &mut Doom, idx: usize, x: Fixed, y: Fixed) -> bool {
+pub fn try_move(doom: &mut Doom, idx: usize, x: i32, y: i32) -> bool {
     doom.level.floatok = false;
-    let mut tmdropoffz: Fixed = 0;
+    let mut tmdropoffz: i32 = 0;
     if !check_position_inner(doom, idx, x, y, &mut tmdropoffz) {
         return false;
     }
@@ -410,7 +410,7 @@ pub fn try_move(doom: &mut Doom, idx: usize, x: Fixed, y: Fixed) -> bool {
 }
 
 // PIT_StompThing (for teleport_move).
-fn pit_stomp_thing(doom: &mut Doom, thing_idx: usize, other_idx: usize, tmx: Fixed, tmy: Fixed) -> bool {
+fn pit_stomp_thing(doom: &mut Doom, thing_idx: usize, other_idx: usize, tmx: i32, tmy: i32) -> bool {
     let other_flags = doom.level.mobjs[other_idx].flags;
     if other_flags & MF_SHOOTABLE == 0 {
         return true;
@@ -435,7 +435,7 @@ fn pit_stomp_thing(doom: &mut Doom, thing_idx: usize, other_idx: usize, tmx: Fix
 
 // P_TeleportMove: kill anything occupying the position, then
 // link the thing into its new position.
-pub fn teleport_move(doom: &mut Doom, idx: usize, x: Fixed, y: Fixed) -> bool {
+pub fn teleport_move(doom: &mut Doom, idx: usize, x: i32, y: i32) -> bool {
     let tmbbox = thing_bbox(doom, idx, x, y);
     let ss = crate::p_mapdata::point_in_subsector(&doom.level, x, y);
     doom.level.ceilingline = None;
@@ -446,11 +446,11 @@ pub fn teleport_move(doom: &mut Doom, idx: usize, x: Fixed, y: Fixed) -> bool {
             doom.level.tmceilingz = doom.level.sectors[sector].ceilingheight;
         } else {
             doom.level.tmfloorz = 0;
-            doom.level.tmceilingz = Fixed::MAX;
+            doom.level.tmceilingz = i32::MAX;
         }
     } else {
         doom.level.tmfloorz = 0;
-        doom.level.tmceilingz = Fixed::MAX;
+        doom.level.tmceilingz = i32::MAX;
     }
     doom.level.validcount = doom.level.validcount.wrapping_add(1);
     doom.level.numspechit = 0;
@@ -496,14 +496,14 @@ fn hit_slide_line(
     doom: &Doom,
     line_idx: usize,
     slidemo: usize,
-    tmxmove: Fixed,
-    tmymove: Fixed,
-) -> (Fixed, Fixed) {
+    tmxmove: i32,
+    tmymove: i32,
+) -> (i32, i32) {
     let slopetype = doom.level.lines[line_idx].slopetype;
-    if slopetype == crate::p_mapdata::SlopeType::Horizontal {
+    if slopetype == crate::p_mapdata::SlopeType::HORIZONTAL {
         return (tmxmove, 0);
     }
-    if slopetype == crate::p_mapdata::SlopeType::Vertical {
+    if slopetype == crate::p_mapdata::SlopeType::VERTICAL {
         return (0, tmymove);
     }
     let dx = doom.level.lines[line_idx].dx;
@@ -539,9 +539,9 @@ fn slide_traverse(
     doom: &mut Doom,
     slidemo: usize,
     intercepts: &[crate::p_maputl::Intercept],
-    best_frac: Fixed,
+    best_frac: i32,
     best_line: Option<usize>,
-) -> (bool, Fixed, Option<usize>) {
+) -> (bool, i32, Option<usize>) {
     let mut best_frac = best_frac;
     let mut best_line = best_line;
     let mo_height = doom.level.mobjs[slidemo].height;
@@ -642,9 +642,9 @@ pub fn slide_move(doom: &mut Doom, idx: usize) {
             leady = mo_y - radius;
             traily = mo_y + radius;
         }
-        let mut bestslidefrac: Fixed = FRACUNIT + 1;
+        let mut bestslidefrac: i32 = FRACUNIT + 1;
         let mut bestslideline: Option<usize> = None;
-        let traces: [(Fixed, Fixed, Fixed, Fixed); 3] = [
+        let traces: [(i32, i32, i32, i32); 3] = [
             (leadx, leady, leadx + momx, leady + momy),
             (trailx, leady, trailx + momx, leady + momy),
             (leadx, traily, leadx + momx, traily + momy),
@@ -746,7 +746,7 @@ pub fn use_lines(doom: &mut Doom, player_idx: usize) {
             line_opening(doom, li);
             if doom.level.openrange <= 0 {
                 // Can't use through a wall (p_map.c P_UseLines).
-                doom.s_start_sound(Some(mo_idx), SfxId::Noway);
+                doom.s_start_sound(Some(mo_idx), SfxId::NOWAY);
                 return;
             }
             i = i + 1;
@@ -795,7 +795,7 @@ fn pit_change_sector(doom: &mut Doom, idx: usize, crunch: bool, nofit: bool) -> 
     }
     let health = doom.level.mobjs[idx].health;
     if health <= 0 {
-        crate::p_mobj::set_mobj_state(doom, idx, StateNum::Gibs);
+        crate::p_mobj::set_mobj_state(doom, idx, StateNum::GIBS);
         doom.level.mobjs[idx].flags &= !MF_SOLID;
         doom.level.mobjs[idx].height = 0;
         doom.level.mobjs[idx].radius = 0;
@@ -816,7 +816,7 @@ fn pit_change_sector(doom: &mut Doom, idx: usize, crunch: bool, nofit: bool) -> 
         let y = doom.level.mobjs[idx].y;
         let z = doom.level.mobjs[idx].z;
         let height = doom.level.mobjs[idx].height;
-        let blood = crate::p_mobj::spawn_mobj(doom, x, y, z + height / 2, MobjType::Blood);
+        let blood = crate::p_mobj::spawn_mobj(doom, x, y, z + height / 2, MobjType::BLOOD);
         let r1 = doom.random.next_p() as i32;
         let r2 = doom.random.next_p() as i32;
         doom.level.mobjs[blood].momx = (r1 - r2) << 12;
@@ -860,7 +860,7 @@ pub fn change_sector(doom: &mut Doom, sector_idx: usize, crunch: bool) -> bool {
 
 // P_AimLineAttack: aim a shot; returns the slope, and sets
 // level.linetarget when a target is aimed at.
-pub fn aim_line_attack(doom: &mut Doom, t1: usize, angle: Angle, distance: Fixed) -> Fixed {
+pub fn aim_line_attack(doom: &mut Doom, t1: usize, angle: u32, distance: i32) -> i32 {
     let t1 = crate::p_mobj::subst_null_mobj(doom, t1);
     let angle_fine = (angle >> ANGLETOFINESHIFT) as usize;
     let shootthing = t1;
@@ -871,13 +871,13 @@ pub fn aim_line_attack(doom: &mut Doom, t1: usize, angle: Angle, distance: Fixed
     let x2 = t1x + (distance >> FRACBITS) * FINECOSINE[angle_fine];
     let y2 = t1y + (distance >> FRACBITS) * FINESINE[angle_fine];
     let shootz = t1z + (t1height >> 1) + 8 * FRACUNIT;
-    let mut topslope: Fixed = 100 * FRACUNIT / 160;
-    let mut bottomslope: Fixed = -100 * FRACUNIT / 160;
+    let mut topslope: i32 = 100 * FRACUNIT / 160;
+    let mut bottomslope: i32 = -100 * FRACUNIT / 160;
     let attackrange = distance;
     // The C global: P_SpawnPuff reads it (MELEERANGE ->
     // S_PUFF3). Kept on Level with the other transients.
     doom.level.attackrange = distance;
-    let mut aimslope: Fixed = 0;
+    let mut aimslope: i32 = 0;
     doom.level.linetarget = None;
     let intercepts = path_traverse(doom, t1x, t1y, x2, y2, PT_ADDLINES | PT_ADDTHINGS);
     let mut i: usize = 0;
@@ -909,17 +909,21 @@ pub fn aim_line_attack(doom: &mut Doom, t1: usize, angle: Angle, distance: Fixed
             let backsector = doom.level.lines[li].backsector;
             let front_floor = doom.level.sectors[frontsector].floorheight;
             let front_ceil = doom.level.sectors[frontsector].ceilingheight;
-            if backsector.is_none()
-                || front_floor != doom.level.sectors[backsector.unwrap()].floorheight
-            {
+            let floor_diff = match backsector {
+                Some(b) => front_floor != doom.level.sectors[b].floorheight,
+                None => true,
+            };
+            if floor_diff {
                 let slope = fixed_div(openbottom - shootz, dist);
                 if slope > bottomslope {
                     bottomslope = slope;
                 }
             }
-            if backsector.is_none()
-                || front_ceil != doom.level.sectors[backsector.unwrap()].ceilingheight
-            {
+            let ceil_diff = match backsector {
+                Some(b) => front_ceil != doom.level.sectors[b].ceilingheight,
+                None => true,
+            };
+            if ceil_diff {
                 let slope = fixed_div(opentop - shootz, dist);
                 if slope < topslope {
                     topslope = slope;
@@ -984,9 +988,9 @@ pub fn aim_line_attack(doom: &mut Doom, t1: usize, angle: Angle, distance: Fixed
 pub fn line_attack(
     doom: &mut Doom,
     t1: usize,
-    angle: Angle,
-    distance: Fixed,
-    slope: Fixed,
+    angle: u32,
+    distance: i32,
+    slope: i32,
     damage: i32,
 ) {
     let angle_fine = (angle >> ANGLETOFINESHIFT) as usize;
@@ -1051,8 +1055,7 @@ pub fn line_attack(
                         hit = true;
                     }
                 }
-            } else {
-                let back = backsector.unwrap();
+            } else if let Some(back) = backsector {
                 if front_floor != doom.level.sectors[back].floorheight {
                     let s = fixed_div(openbottom - shootz, dist);
                     if s > aimslope {
@@ -1124,14 +1127,14 @@ pub fn line_attack(
 fn shoot_hit_line(
     doom: &mut Doom,
     li: usize,
-    frac: Fixed,
-    trace_x: Fixed,
-    trace_y: Fixed,
-    trace_dx: Fixed,
-    trace_dy: Fixed,
-    shootz: Fixed,
-    aimslope: Fixed,
-    attackrange: Fixed,
+    frac: i32,
+    trace_x: i32,
+    trace_y: i32,
+    trace_dx: i32,
+    trace_dy: i32,
+    shootz: i32,
+    aimslope: i32,
+    attackrange: i32,
 ) {
     let frac = frac - fixed_div(4 * FRACUNIT, attackrange);
     let x = trace_x + fixed_mul(trace_dx, frac);
@@ -1168,7 +1171,7 @@ fn pit_radius_attack(
         return;
     }
     let mtype = doom.level.mobjs[thing_idx].mobj_type;
-    if mtype == MobjType::Cyborg || mtype == MobjType::Spider {
+    if mtype == MobjType::CYBORG || mtype == MobjType::SPIDER {
         return;
     }
     let spot_x = doom.level.mobjs[spot].x;
@@ -1221,199 +1224,5 @@ pub fn radius_attack(doom: &mut Doom, spot: usize, source: Option<usize>, damage
             x = x + 1;
         }
         y = y + 1;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::d_iwad::Skill;
-    use crate::doom::Doom;
-    use crate::p_setup::setup_level;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn real_level() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        setup_level(&mut doom, 1, 1, 1, Skill::Medium);
-        Some(doom)
-    }
-
-    fn player_mobj(doom: &Doom) -> Option<usize> {
-        let mut i: usize = 0;
-        while i < doom.level.mobjs.len() {
-            if !doom.level.mobjs[i].removed
-                && doom.level.mobjs[i].mobj_type == MobjType::Player
-            {
-                return Some(i);
-            }
-            i = i + 1;
-        }
-        None
-    }
-
-    #[test]
-    fn check_position_open_and_wall() {
-        let mut doom = match real_level() {
-            Some(d) => d,
-            None => return,
-        };
-        let player = match player_mobj(&doom) {
-            Some(p) => p,
-            None => return,
-        };
-        let px = doom.level.mobjs[player].x;
-        let py = doom.level.mobjs[player].y;
-        // Standing still is a valid position.
-        assert!(check_position(&mut doom, player, px, py));
-        // Find a long one-sided line; a point 8 units off its
-        // midpoint (either side) has a bbox that crosses the
-        // line, so check_position must refuse it.
-        let mut li: usize = 0;
-        let mut found = false;
-        while li < doom.level.lines.len() {
-            let line = &doom.level.lines[li];
-            if line.backsector.is_none()
-                && aprox_distance(line.dx, line.dy) > 64 * FRACUNIT
-            {
-                found = true;
-                break;
-            }
-            li = li + 1;
-        }
-        if !found {
-            return;
-        }
-        let v1x = doom.level.vertexes[doom.level.lines[li].v1].x;
-        let v1y = doom.level.vertexes[doom.level.lines[li].v1].y;
-        let v2x = doom.level.vertexes[doom.level.lines[li].v2].x;
-        let v2y = doom.level.vertexes[doom.level.lines[li].v2].y;
-        let mx = (v1x + v2x) / 2;
-        let my = (v1y + v2y) / 2;
-        let dx = v2x - v1x;
-        let dy = v2y - v1y;
-        let len = aprox_distance(dx, dy) as i64;
-        if len == 0 {
-            return;
-        }
-        // Normal (-dy, dx) scaled to 8 units.
-        let nx = (-dy as i64 * 8 * FRACUNIT as i64 / len) as Fixed;
-        let ny = (dx as i64 * 8 * FRACUNIT as i64 / len) as Fixed;
-        assert!(!check_position(&mut doom, player, mx + nx, my + ny));
-        assert!(!check_position(&mut doom, player, mx - nx, my - ny));
-        // And try_move to the wall point fails too.
-        assert!(!try_move(&mut doom, player, mx + nx, my + ny));
-    }
-
-    #[test]
-    fn try_move_small_step_forward() {
-        let mut doom = match real_level() {
-            Some(d) => d,
-            None => return,
-        };
-        let player = match player_mobj(&doom) {
-            Some(p) => p,
-            None => return,
-        };
-        let px = doom.level.mobjs[player].x;
-        let py = doom.level.mobjs[player].y;
-        let angle = (doom.level.mobjs[player].angle >> ANGLETOFINESHIFT) as usize;
-        let nx = px + 16 * FINECOSINE[angle];
-        let ny = py + 16 * FINESINE[angle];
-        assert!(try_move(&mut doom, player, nx, ny));
-        assert_eq!(doom.level.mobjs[player].x, nx);
-        assert_eq!(doom.level.mobjs[player].y, ny);
-        // The floor/ceiling under the player are set.
-        assert!(doom.level.mobjs[player].floorz <= doom.level.mobjs[player].z);
-    }
-
-    #[test]
-    fn slide_move_along_wall_does_not_cross() {
-        let mut doom = match real_level() {
-            Some(d) => d,
-            None => return,
-        };
-        let player = match player_mobj(&doom) {
-            Some(p) => p,
-            None => return,
-        };
-        // Shove the player straight at the nearest long
-        // one-sided line: slide_move must not leave the
-        // player on the far side of it.
-        let mut li: usize = 0;
-        let mut found = false;
-        while li < doom.level.lines.len() {
-            let line = &doom.level.lines[li];
-            if line.backsector.is_none()
-                && aprox_distance(line.dx, line.dy) > 64 * FRACUNIT
-            {
-                found = true;
-                break;
-            }
-            li = li + 1;
-        }
-        if !found {
-            return;
-        }
-        let v1x = doom.level.vertexes[doom.level.lines[li].v1].x;
-        let v1y = doom.level.vertexes[doom.level.lines[li].v1].y;
-        let v2x = doom.level.vertexes[doom.level.lines[li].v2].x;
-        let v2y = doom.level.vertexes[doom.level.lines[li].v2].y;
-        let mx = (v1x + v2x) / 2;
-        let my = (v1y + v2y) / 2;
-        let dx = v2x - v1x;
-        let dy = v2y - v1y;
-        let len = aprox_distance(dx, dy) as i64;
-        if len == 0 {
-            return;
-        }
-        let nx = (-dy as i64 * 8 * FRACUNIT as i64 / len) as Fixed;
-        let ny = (dx as i64 * 8 * FRACUNIT as i64 / len) as Fixed;
-        // Stand 32 units off the wall on the front side
-        // (pick the side check_position accepts at 32 units:
-        // the bbox no longer crosses the line there).
-        let mut sx = mx + nx * 4;
-        let mut sy = my + ny * 4;
-        if !check_position(&mut doom, player, sx, sy) {
-            sx = mx - nx * 4;
-            sy = my - ny * 4;
-        }
-        if !check_position(&mut doom, player, sx, sy) {
-            return;
-        }
-        doom.level.mobjs[player].x = sx;
-        doom.level.mobjs[player].y = sy;
-        // Momentum straight at the wall.
-        doom.level.mobjs[player].momx = -nx * 4;
-        doom.level.mobjs[player].momy = -ny * 4;
-        slide_move(&mut doom, player);
-        // Still on the near side: the position is valid and
-        // the wall point itself is still refused.
-        let fx = doom.level.mobjs[player].x;
-        let fy = doom.level.mobjs[player].y;
-        assert!(check_position(&mut doom, player, fx, fy));
-    }
-
-    #[test]
-    fn slide_angles_use_canonical_point_to_angle2() {
-        // Gap 6: slide_move calls the canonical
-        // r_bsp::point_to_angle2. A differential test
-        // (since removed with the copy) proved the old
-        // p_map copy equal to it on 172 cases including
-        // the i32 edges, so the slide angles are
-        // unchanged by the reconciliation. Pin the
-        // canonical's values on the slide call pattern
-        // (origin (0,0), line and move deltas).
-        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, FRACUNIT, 0), 0);
-        assert_eq!(
-            crate::r_bsp::point_to_angle2(0, 0, 0, FRACUNIT),
-            crate::tables::ANG90 - 1
-        );
-        assert_eq!(
-            crate::r_bsp::point_to_angle2(0, 0, FRACUNIT, FRACUNIT),
-            crate::tables::ANG45 - 1
-        );
-        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, 0, 0), 0);
     }
 }

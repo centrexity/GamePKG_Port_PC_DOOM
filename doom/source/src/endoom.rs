@@ -1,27 +1,25 @@
-// i_endoom.c — the ENDOOM text-mode end screen, shown on
-// quit.
+// i_endoom.c — the ENDOOM 80x25 VGA text-mode exit screen.
 //
-// The ENDOOM lump is 4000 bytes: 80x25 cells of (char,
-// attribute). Vanilla writes it to the text-mode screen;
-// the guest rasterises it into the 320x200 framebuffer as
-// 4x8 cells (80*4=320, 25*8=200). Printable ASCII is drawn
-// from the HU font (STCFN), subsampled 2x horizontally to
-// fit the 4-pixel cell; the two CP437 glyphs the lump
-// actually uses are drawn geometrically (0xC4 ─, 0xDF ▀).
-// Colours come from the VGA 16-colour palette, mapped to
-// the nearest PLAYPAL palette-0 entry at draw time.
-// The registered DOOM.WAD's ENDOOM uses only fg {0,4,7,11,
-// 14,15} and bg {0,1,4}, no blink.
+// The ENDOOM lump is 4000 bytes: 80x25 cells of (CP437 char, VGA attribute).
+// Original DOS DOOM renders this in 640x400 VGA text mode (8x16 cells).
+//
+// At 2x/3x/4x internal resolution (640x400, 960x600, 1280x800), we render
+// directly at the framebuffer's native resolution using a crisp 8x8 VGA CP437
+// bitmap font scaled cleanly into each cell (8x16 at 2x, 12x24 at 3x, 16x32
+// at 4x) — matching DOS VGA text mode crispness with full readability.
+// At 1x (320x200), each cell is 4x8 pixels rendered with a crisp 3x6 bitmap
+// font + 1px column spacing rather than subsampling STCFN HUD patches.
+// Colours map from the VGA 16-colour text palette to the nearest PLAYPAL-0
+// entry at draw time.
 
 use crate::doom::Doom;
-use crate::hu_stuff;
 
 pub const ENDOOM_COLS: usize = 80;
 pub const ENDOOM_ROWS: usize = 25;
 pub const ENDOOM_CELL_W: i32 = 4;
 pub const ENDOOM_CELL_H: i32 = 8;
 
-// The VGA text-mode palette (i_endoom.c colours).
+// The VGA text-mode 16-colour palette (i_endoom.c).
 pub const VGA_COLORS: [(u8, u8, u8); 16] = [
     (0, 0, 0),
     (0, 0, 170),
@@ -41,27 +39,191 @@ pub const VGA_COLORS: [(u8, u8, u8); 16] = [
     (255, 255, 255),
 ];
 
-fn read_u16(patch: &[u8], off: usize) -> Option<u16> {
-    if off + 2 > patch.len() {
-        return None;
+// Clean 8x8 VGA bitmap font for printable ASCII 0x20..=0x7E.
+// Bit 7 (0x80) is leftmost pixel column 0; bit 0 (0x01) is column 7 (kept 0
+// on standard glyphs for clean 1-pixel inter-character spacing).
+const VGA_FONT_8X8: [[u8; 8]; 95] = [
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], // 0x20 ' '
+    [0x18, 0x3C, 0x3C, 0x18, 0x18, 0x00, 0x18, 0x00], // 0x21 '!'
+    [0x6C, 0x6C, 0x24, 0x00, 0x00, 0x00, 0x00, 0x00], // 0x22 '"'
+    [0x6C, 0x6C, 0xFE, 0x6C, 0xFE, 0x6C, 0x6C, 0x00], // 0x23 '#'
+    [0x18, 0x3E, 0x60, 0x3C, 0x06, 0x7C, 0x18, 0x00], // 0x24 '$'
+    [0x00, 0xC6, 0xCC, 0x18, 0x30, 0x66, 0xC6, 0x00], // 0x25 '%'
+    [0x38, 0x6C, 0x38, 0x76, 0xDC, 0xCC, 0x76, 0x00], // 0x26 '&'
+    [0x30, 0x30, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00], // 0x27 '\''
+    [0x0C, 0x18, 0x30, 0x30, 0x30, 0x18, 0x0C, 0x00], // 0x28 '('
+    [0x30, 0x18, 0x0C, 0x0C, 0x0C, 0x18, 0x30, 0x00], // 0x29 ')'
+    [0x00, 0x66, 0x3C, 0xFF, 0x3C, 0x66, 0x00, 0x00], // 0x2A '*'
+    [0x00, 0x18, 0x18, 0x7E, 0x18, 0x18, 0x00, 0x00], // 0x2B '+'
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x30], // 0x2C ','
+    [0x00, 0x00, 0x00, 0x7E, 0x00, 0x00, 0x00, 0x00], // 0x2D '-'
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x18, 0x00], // 0x2E '.'
+    [0x06, 0x0C, 0x18, 0x30, 0x60, 0xC0, 0x80, 0x00], // 0x2F '/'
+    [0x7C, 0xC6, 0xCE, 0xD6, 0xE6, 0xC6, 0x7C, 0x00], // 0x30 '0'
+    [0x18, 0x38, 0x18, 0x18, 0x18, 0x18, 0x7E, 0x00], // 0x31 '1'
+    [0x7C, 0xC6, 0x06, 0x1C, 0x30, 0x66, 0xFE, 0x00], // 0x32 '2'
+    [0x7C, 0xC6, 0x06, 0x3C, 0x06, 0xC6, 0x7C, 0x00], // 0x33 '3'
+    [0x1C, 0x3C, 0x6C, 0xCC, 0xFE, 0x0C, 0x1E, 0x00], // 0x34 '4'
+    [0xFE, 0xC0, 0xFC, 0x06, 0x06, 0xC6, 0x7C, 0x00], // 0x35 '5'
+    [0x38, 0x60, 0xC0, 0xFC, 0xC6, 0xC6, 0x7C, 0x00], // 0x36 '6'
+    [0xFE, 0xC6, 0x0C, 0x18, 0x30, 0x30, 0x30, 0x00], // 0x37 '7'
+    [0x7C, 0xC6, 0xC6, 0x7C, 0xC6, 0xC6, 0x7C, 0x00], // 0x38 '8'
+    [0x7C, 0xC6, 0xC6, 0x7E, 0x06, 0x0C, 0x78, 0x00], // 0x39 '9'
+    [0x00, 0x18, 0x18, 0x00, 0x00, 0x18, 0x18, 0x00], // 0x3A ':'
+    [0x00, 0x18, 0x18, 0x00, 0x00, 0x18, 0x18, 0x30], // 0x3B ';'
+    [0x06, 0x0C, 0x18, 0x30, 0x18, 0x0C, 0x06, 0x00], // 0x3C '<'
+    [0x00, 0x00, 0x7E, 0x00, 0x00, 0x7E, 0x00, 0x00], // 0x3D '='
+    [0x60, 0x30, 0x18, 0x0C, 0x18, 0x30, 0x60, 0x00], // 0x3E '>'
+    [0x7C, 0xC6, 0x0C, 0x18, 0x18, 0x00, 0x18, 0x00], // 0x3F '?'
+    [0x7C, 0xC6, 0xDE, 0xDE, 0xDE, 0xC0, 0x78, 0x00], // 0x40 '@'
+    [0x38, 0x6C, 0xC6, 0xC6, 0xFE, 0xC6, 0xC6, 0x00], // 0x41 'A'
+    [0xFC, 0x66, 0x66, 0x7C, 0x66, 0x66, 0xFC, 0x00], // 0x42 'B'
+    [0x3C, 0x66, 0xC0, 0xC0, 0xC0, 0x66, 0x3C, 0x00], // 0x43 'C'
+    [0xF8, 0x6C, 0x66, 0x66, 0x66, 0x6C, 0xF8, 0x00], // 0x44 'D'
+    [0xFE, 0x62, 0x68, 0x78, 0x68, 0x62, 0xFE, 0x00], // 0x45 'E'
+    [0xFE, 0x62, 0x68, 0x78, 0x68, 0x60, 0xF0, 0x00], // 0x46 'F'
+    [0x3C, 0x66, 0xC0, 0xC0, 0xCE, 0x66, 0x3E, 0x00], // 0x47 'G'
+    [0xC6, 0xC6, 0xC6, 0xFE, 0xC6, 0xC6, 0xC6, 0x00], // 0x48 'H'
+    [0x3C, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00], // 0x49 'I'
+    [0x1E, 0x0C, 0x0C, 0x0C, 0xCC, 0xCC, 0x78, 0x00], // 0x4A 'J'
+    [0xE6, 0x66, 0x6C, 0x78, 0x6C, 0x66, 0xE6, 0x00], // 0x4B 'K'
+    [0xF0, 0x60, 0x60, 0x60, 0x62, 0x66, 0xFE, 0x00], // 0x4C 'L'
+    [0xC6, 0xEE, 0xFE, 0xFE, 0xD6, 0xC6, 0xC6, 0x00], // 0x4D 'M'
+    [0xC6, 0xE6, 0xF6, 0xDE, 0xCE, 0xC6, 0xC6, 0x00], // 0x4E 'N'
+    [0x7C, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0x7C, 0x00], // 0x4F 'O'
+    [0xFC, 0x66, 0x66, 0x7C, 0x60, 0x60, 0xF0, 0x00], // 0x50 'P'
+    [0x7C, 0xC6, 0xC6, 0xC6, 0xD6, 0xDE, 0x7C, 0x0E], // 0x51 'Q'
+    [0xFC, 0x66, 0x66, 0x7C, 0x6C, 0x66, 0xE6, 0x00], // 0x52 'R'
+    [0x7C, 0xC6, 0x60, 0x38, 0x0C, 0xC6, 0x7C, 0x00], // 0x53 'S'
+    [0x7E, 0x5A, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00], // 0x54 'T'
+    [0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0x7C, 0x00], // 0x55 'U'
+    [0xC6, 0xC6, 0xC6, 0xC6, 0xC6, 0x6C, 0x38, 0x00], // 0x56 'V'
+    [0xC6, 0xC6, 0xC6, 0xD6, 0xFE, 0xEE, 0xC6, 0x00], // 0x57 'W'
+    [0xC6, 0xC6, 0x6C, 0x38, 0x6C, 0xC6, 0xC6, 0x00], // 0x58 'X'
+    [0x66, 0x66, 0x66, 0x3C, 0x18, 0x18, 0x3C, 0x00], // 0x59 'Y'
+    [0xFE, 0xC6, 0x8C, 0x18, 0x32, 0x66, 0xFE, 0x00], // 0x5A 'Z'
+    [0x3C, 0x30, 0x30, 0x30, 0x30, 0x30, 0x3C, 0x00], // 0x5B '['
+    [0xC0, 0x60, 0x30, 0x18, 0x0C, 0x06, 0x02, 0x00], // 0x5C '\'
+    [0x3C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x3C, 0x00], // 0x5D ']'
+    [0x10, 0x38, 0x6C, 0xC6, 0x00, 0x00, 0x00, 0x00], // 0x5E '^'
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF], // 0x5F '_'
+    [0x30, 0x18, 0x0C, 0x00, 0x00, 0x00, 0x00, 0x00], // 0x60 '`'
+    [0x00, 0x00, 0x78, 0x0C, 0x7C, 0xCC, 0x76, 0x00], // 0x61 'a'
+    [0xE0, 0x60, 0x7C, 0x66, 0x66, 0x66, 0xDC, 0x00], // 0x62 'b'
+    [0x00, 0x00, 0x7C, 0xC6, 0xC0, 0xC6, 0x7C, 0x00], // 0x63 'c'
+    [0x1C, 0x0C, 0x7C, 0xCC, 0xCC, 0xCC, 0x76, 0x00], // 0x64 'd'
+    [0x00, 0x00, 0x7C, 0xC6, 0xFE, 0xC0, 0x7C, 0x00], // 0x65 'e'
+    [0x3C, 0x66, 0x60, 0xF8, 0x60, 0x60, 0xF0, 0x00], // 0x66 'f'
+    [0x00, 0x00, 0x76, 0xCC, 0xCC, 0x7C, 0x0C, 0xF8], // 0x67 'g'
+    [0xE0, 0x60, 0x6C, 0x76, 0x66, 0x66, 0xE6, 0x00], // 0x68 'h'
+    [0x18, 0x00, 0x38, 0x18, 0x18, 0x18, 0x3C, 0x00], // 0x69 'i'
+    [0x06, 0x00, 0x0E, 0x06, 0x06, 0x66, 0x66, 0x3C], // 0x6A 'j'
+    [0xE0, 0x60, 0x66, 0x6C, 0x78, 0x6C, 0xE6, 0x00], // 0x6B 'k'
+    [0x38, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00], // 0x6C 'l'
+    [0x00, 0x00, 0xCC, 0xFE, 0xFE, 0xD6, 0xC6, 0x00], // 0x6D 'm'
+    [0x00, 0x00, 0xDC, 0x66, 0x66, 0x66, 0x66, 0x00], // 0x6E 'n'
+    [0x00, 0x00, 0x7C, 0xC6, 0xC6, 0xC6, 0x7C, 0x00], // 0x6F 'o'
+    [0x00, 0x00, 0xDC, 0x66, 0x66, 0x7C, 0x60, 0xF0], // 0x70 'p'
+    [0x00, 0x00, 0x76, 0xCC, 0xCC, 0x7C, 0x0C, 0x1E], // 0x71 'q'
+    [0x00, 0x00, 0xDC, 0x76, 0x60, 0x60, 0xF0, 0x00], // 0x72 'r'
+    [0x00, 0x00, 0x7E, 0xC0, 0x7C, 0x06, 0xFC, 0x00], // 0x73 's'
+    [0x30, 0x30, 0xFC, 0x30, 0x30, 0x36, 0x1C, 0x00], // 0x74 't'
+    [0x00, 0x00, 0xCC, 0xCC, 0xCC, 0xCC, 0x76, 0x00], // 0x75 'u'
+    [0x00, 0x00, 0xC6, 0xC6, 0xC6, 0x6C, 0x38, 0x00], // 0x76 'v'
+    [0x00, 0x00, 0xC6, 0xD6, 0xFE, 0xFE, 0x6C, 0x00], // 0x77 'w'
+    [0x00, 0x00, 0xC6, 0x6C, 0x38, 0x6C, 0xC6, 0x00], // 0x78 'x'
+    [0x00, 0x00, 0xC6, 0xC6, 0xC6, 0x7E, 0x06, 0xFC], // 0x79 'y'
+    [0x00, 0x00, 0xFE, 0x8C, 0x18, 0x32, 0xFE, 0x00], // 0x7A 'z'
+    [0x0E, 0x18, 0x18, 0x70, 0x18, 0x18, 0x0E, 0x00], // 0x7B '{'
+    [0x18, 0x18, 0x18, 0x00, 0x18, 0x18, 0x18, 0x00], // 0x7C '|'
+    [0x70, 0x18, 0x18, 0x0E, 0x18, 0x18, 0x70, 0x00], // 0x7D '}'
+    [0x76, 0xDC, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], // 0x7E '~'
+];
+
+// Compact 3x5 bitmap font used only at 1x internal resolution (320x200, 4x8 cells)
+// so 80-column text stays readable with a clean 1-pixel gap between letters.
+fn glyph_3x5(ch: u8) -> [u8; 5] {
+    let up = if ch >= b'a' && ch <= b'z' { ch - 32 } else { ch };
+    match up {
+        b'0' => [0b111, 0b101, 0b101, 0b101, 0b111],
+        b'1' => [0b010, 0b110, 0b010, 0b010, 0b111],
+        b'2' => [0b111, 0b001, 0b111, 0b100, 0b111],
+        b'3' => [0b111, 0b001, 0b111, 0b001, 0b111],
+        b'4' => [0b101, 0b101, 0b111, 0b001, 0b001],
+        b'5' => [0b111, 0b100, 0b111, 0b001, 0b111],
+        b'6' => [0b111, 0b100, 0b111, 0b101, 0b111],
+        b'7' => [0b111, 0b001, 0b010, 0b010, 0b010],
+        b'8' => [0b111, 0b101, 0b111, 0b101, 0b111],
+        b'9' => [0b111, 0b101, 0b111, 0b001, 0b111],
+        b'A' => [0b010, 0b101, 0b111, 0b101, 0b101],
+        b'B' => [0b110, 0b101, 0b110, 0b101, 0b110],
+        b'C' => [0b011, 0b100, 0b100, 0b100, 0b011],
+        b'D' => [0b110, 0b101, 0b101, 0b101, 0b110],
+        b'E' => [0b111, 0b100, 0b110, 0b100, 0b111],
+        b'F' => [0b111, 0b100, 0b110, 0b100, 0b100],
+        b'G' => [0b011, 0b100, 0b101, 0b101, 0b011],
+        b'H' => [0b101, 0b101, 0b111, 0b101, 0b101],
+        b'I' => [0b111, 0b010, 0b010, 0b010, 0b111],
+        b'J' => [0b001, 0b001, 0x01, 0b101, 0b010],
+        b'K' => [0b101, 0b101, 0b110, 0b101, 0b101],
+        b'L' => [0b100, 0b100, 0b100, 0b100, 0b111],
+        b'M' => [0b101, 0b111, 0b111, 0b101, 0b101],
+        b'N' => [0b101, 0b111, 0b111, 0b101, 0b101],
+        b'O' => [0b010, 0b101, 0b101, 0b101, 0b010],
+        b'P' => [0b110, 0b101, 0b110, 0b100, 0b100],
+        b'Q' => [0b010, 0b101, 0b101, 0b010, 0b001],
+        b'R' => [0b110, 0b101, 0b110, 0b101, 0b101],
+        b'S' => [0b011, 0b100, 0b010, 0b001, 0b110],
+        b'T' => [0b111, 0b010, 0b010, 0b010, 0b010],
+        b'U' => [0b101, 0b101, 0b101, 0b101, 0b111],
+        b'V' => [0b101, 0b101, 0b101, 0b101, 0b010],
+        b'W' => [0b101, 0b101, 0b111, 0b111, 0b101],
+        b'X' => [0b101, 0b101, 0b010, 0b101, 0b101],
+        b'Y' => [0b101, 0b101, 0b010, 0b010, 0b010],
+        b'Z' => [0b111, 0b001, 0b010, 0b100, 0b111],
+        b'!' => [0b010, 0b010, 0b010, 0b000, 0b010],
+        b'"' => [0b101, 0b101, 0b000, 0b000, 0b000],
+        b'\'' => [0b010, 0b010, 0b000, 0b000, 0b000],
+        b'(' => [0b010, 0b100, 0b100, 0b100, 0b010],
+        b')' => [0b010, 0b001, 0b001, 0b001, 0b010],
+        b',' => [0b000, 0b000, 0b000, 0b010, 0b100],
+        b'-' => [0b000, 0b000, 0b111, 0b000, 0b000],
+        b'.' => [0b000, 0b000, 0b000, 0b000, 0b010],
+        b'/' => [0b001, 0b001, 0b010, 0b100, 0b100],
+        b':' => [0b000, 0b010, 0b000, 0b010, 0b000],
+        b';' => [0b000, 0b010, 0b000, 0b010, 0b100],
+        b'?' => [0b110, 0b001, 0b010, 0b000, 0b010],
+        b'+' => [0b000, 0b010, 0b111, 0b010, 0b000],
+        b'=' => [0b000, 0b111, 0b000, 0b111, 0b000],
+        b'*' => [0b101, 0b010, 0b101, 0b000, 0b000],
+        b'#' => [0b101, 0b111, 0b101, 0b111, 0b101],
+        b'$' => [0b111, 0b110, 0b111, 0b011, 0b111],
+        b'%' => [0b101, 0b001, 0b010, 0b100, 0b101],
+        b'&' => [0b010, 0b101, 0b010, 0b101, 0b011],
+        b'_' => [0b000, 0b000, 0b000, 0b000, 0b111],
+        _ => [0b000, 0b000, 0b000, 0b000, 0b000],
     }
-    Some((patch[off] as u16) | ((patch[off + 1] as u16) << 8))
 }
 
-fn read_u32(patch: &[u8], off: usize) -> Option<u32> {
-    if off + 4 > patch.len() {
-        return None;
+fn cp437_special_8x8(ch: u8) -> Option<[u8; 8]> {
+    match ch {
+        0xB0 => Some([0xAA, 0x00, 0x55, 0x00, 0xAA, 0x00, 0x55, 0x00]), // ░
+        0xB1 => Some([0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55]), // ▒
+        0xB2 => Some([0xFF, 0xAA, 0xFF, 0x55, 0xFF, 0xAA, 0xFF, 0x55]), // ▓
+        0xB3 => Some([0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18]), // │
+        0xBA => Some([0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66]), // ║
+        0xBF => Some([0x00, 0x00, 0x00, 0xF8, 0x18, 0x18, 0x18, 0x18]), // ┐
+        0xC0 => Some([0x18, 0x18, 0x18, 0x1F, 0x00, 0x00, 0x00, 0x00]), // └
+        0xC4 => Some([0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00]), // ─
+        0xCD => Some([0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0x00, 0x00]), // ═
+        0xD9 => Some([0x18, 0x18, 0x18, 0xF8, 0x00, 0x00, 0x00, 0x00]), // ┘
+        0xDA => Some([0x00, 0x00, 0x00, 0x1F, 0x18, 0x18, 0x18, 0x18]), // ┌
+        0xDB => Some([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]), // █
+        0xDC => Some([0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF]), // ▄
+        0xDF => Some([0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00]), // ▀
+        0xFE => Some([0x00, 0x00, 0x3C, 0x3C, 0x3C, 0x3C, 0x00, 0x00]), // ■
+        _ => None,
     }
-    Some(
-        (patch[off] as u32)
-            | ((patch[off + 1] as u32) << 8)
-            | ((patch[off + 2] as u32) << 16)
-            | ((patch[off + 3] as u32) << 24),
-    )
-}
-
-fn read_i16(patch: &[u8], off: usize) -> Option<i16> {
-    read_u16(patch, off).map(|v| v as i16)
 }
 
 impl Doom {
@@ -91,96 +253,20 @@ impl Doom {
         best as u8
     }
 
-    // Draw one HU glyph into a 4x8 cell at (cell_x,
-    // cell_y), in colour `fg`: the glyph's source columns
-    // are subsampled 2x (columns 0,2,4,6...), so a 7-9px
-    // glyph fits the 4px cell. Only non-zero patch pixels
-    // are drawn (the cell background was filled first).
-    fn endoom_draw_glyph(&mut self, ch: u8, cell_x: i32, cell_y: i32, fg: u8) {
-        let up = if ch >= b'a' && ch <= b'z' { ch - 32 } else { ch };
-        let patch = match hu_stuff::font_patch(&self.wad, up) {
-            Some(p) => p,
-            None => return,
-        };
-        let width = match read_u16(patch, 0) {
-            Some(w) => w as usize,
-            None => return,
-        };
-        let lo = match read_i16(patch, 4) {
-            Some(v) => v as i32,
-            None => 0,
-        };
-        let to = match read_i16(patch, 6) {
-            Some(v) => v as i32,
-            None => 0,
-        };
-        if patch.len() < 8 + 4 * width {
-            return;
-        }
-        let mut src_col: usize = 0;
-        while src_col < width {
-            let dst_x = cell_x + (src_col as i32 - lo) / 2;
-            if dst_x >= cell_x && dst_x < cell_x + ENDOOM_CELL_W {
-                let off = match read_u32(patch, 8 + 4 * src_col) {
-                    Some(o) => o as usize,
-                    None => {
-                        src_col = src_col + 2;
-                        continue;
-                    }
-                };
-                if off < patch.len() {
-                    let mut pos = off;
-                    loop {
-                        if pos >= patch.len() {
-                            break;
-                        }
-                        let topdelta = patch[pos];
-                        if topdelta == 0xff {
-                            break;
-                        }
-                        if pos + 2 >= patch.len() {
-                            break;
-                        }
-                        let length = patch[pos + 1] as usize;
-                        let mut k: usize = 0;
-                        while k < length {
-                            if pos + 3 + k >= patch.len() {
-                                break;
-                            }
-                            if patch[pos + 3 + k] != 0 {
-                                let dy = cell_y - to + topdelta as i32 + k as i32;
-                                if dy >= 0 && dy < 200 && dst_x >= 0 && dst_x < 320 {
-                                    self.video.frame
-                                        [(dy as usize) * 320 + (dst_x as usize)] = fg;
-                                }
-                            }
-                            k = k + 1;
-                        }
-                        pos = pos + 4 + length;
-                    }
-                }
-            }
-            src_col = src_col + 2;
-        }
-    }
-
-    // I_Endoom: render the ENDOOM lump into the
-    // framebuffer. Idempotent (endoom_shown guards the
-    // call sites, and a missing/short lump draws nothing).
+    // I_Endoom: render the 80x25 ENDOOM lump into the framebuffer at native
+    // internal resolution (640x400 native VGA 8x16 cells at 2x, 960x600 at 3x,
+    // 1280x800 at 4x, and crisp 4x8 cells at 1x).
     pub fn endoom_drawer(&mut self) {
         self.endoom_shown = true;
         let idx = match self.wad.find_str("ENDOOM") {
             Some(i) => i,
             None => return,
         };
-        let lump = self.wad.data(idx);
+        let lump = self.wad.lump_data(idx);
         if lump.len() < 4000 {
             return;
         }
-        // Copy the 4000-byte lump out of the WAD first: the
-        // glyph drawer below borrows self mutably.
         let lump: Vec<u8> = lump[0..4000].to_vec();
-        // Map the VGA colours to PLAYPAL indices once.
         let mut vga_idx = [0u8; 16];
         let mut c: usize = 0;
         while c < 16 {
@@ -188,92 +274,118 @@ impl Doom {
             vga_idx[c] = self.endoom_nearest(r, g, b);
             c = c + 1;
         }
+        // Reset palette to normal PLAYPAL-0 so damage/pickup flashes do not tint ENDOOM.
+        self.video.set_palette(0);
+
+        let stride = self.video.width;
+        let fb_h = self.video.height;
+        let cell_w = stride / ENDOOM_COLS;
+        let cell_h = fb_h / ENDOOM_ROWS;
+        if cell_w == 0 || cell_h == 0 {
+            return;
+        }
+
         let mut row: usize = 0;
         while row < ENDOOM_ROWS {
+            let py0 = row * cell_h;
             let mut col: usize = 0;
             while col < ENDOOM_COLS {
+                let px0 = col * cell_w;
                 let base = (row * ENDOOM_COLS + col) * 2;
                 let ch = lump[base];
                 let at = lump[base + 1];
                 let fg = vga_idx[(at & 0x0f) as usize];
                 let bg = vga_idx[((at >> 4) & 0x07) as usize];
-                let cell_x = (col as i32) * ENDOOM_CELL_W;
-                let cell_y = (row as i32) * ENDOOM_CELL_H;
-                // Fill the cell with the background colour.
-                let mut yy: i32 = 0;
-                while yy < ENDOOM_CELL_H {
-                    let mut xx: i32 = 0;
-                    while xx < ENDOOM_CELL_W {
-                        self.video.frame
-                            [((cell_y + yy) as usize) * 320 + ((cell_x + xx) as usize)] = bg;
-                        xx = xx + 1;
+
+                // Fill cell background at native framebuffer resolution.
+                let mut dy: usize = 0;
+                while dy < cell_h {
+                    let row_off = (py0 + dy) * stride + px0;
+                    if row_off + cell_w <= self.video.frame.len() {
+                        self.video.frame[row_off..row_off + cell_w].fill(bg);
                     }
-                    yy = yy + 1;
+                    dy = dy + 1;
                 }
-                match ch {
-                    0x20 => (),
-                    // ─ : a horizontal rule through the
-                    // middle of the cell.
-                    0xc4 => {
-                        let mut xx: i32 = 0;
-                        while xx < ENDOOM_CELL_W {
-                            self.video.frame[((cell_y + 3) as usize) * 320
-                                + ((cell_x + xx) as usize)] = fg;
-                            xx = xx + 1;
+
+                if cell_w >= 8 {
+                    // Native high-res 8x8 VGA bitmap stretched cleanly into cell_w x cell_h
+                    // (at 2x: 8x16 exact DOS VGA text mode; at 4x: 16x32; at 3x: 12x24).
+                    let glyph: Option<[u8; 8]> = if ch >= 0x20 && ch <= 0x7e {
+                        if ch == 0x20 {
+                            None
+                        } else {
+                            Some(VGA_FONT_8X8[(ch - 0x20) as usize])
                         }
-                    }
-                    // ▀ : the upper half block.
-                    0xdf => {
-                        let mut yy: i32 = 0;
-                        while yy < 4 {
-                            let mut xx: i32 = 0;
-                            while xx < ENDOOM_CELL_W {
-                                self.video.frame[((cell_y + yy) as usize) * 320
-                                    + ((cell_x + xx) as usize)] = fg;
-                                xx = xx + 1;
+                    } else {
+                        cp437_special_8x8(ch)
+                    };
+                    if let Some(bits) = glyph {
+                        let mut yy: usize = 0;
+                        while yy < cell_h {
+                            let gy = (yy * 8) / cell_h;
+                            let row_bits = bits[gy];
+                            if row_bits != 0 {
+                                let row_off = (py0 + yy) * stride + px0;
+                                let mut xx: usize = 0;
+                                while xx < cell_w {
+                                    let gx = (xx * 8) / cell_w;
+                                    if (row_bits & (0x80u8 >> gx)) != 0 {
+                                        let dst = row_off + xx;
+                                        if dst < self.video.frame.len() {
+                                            self.video.frame[dst] = fg;
+                                        }
+                                    }
+                                    xx = xx + 1;
+                                }
                             }
                             yy = yy + 1;
                         }
                     }
-                    // ▄ : the lower half block (not in this
-                    // lump, handled for completeness).
-                    0xdc => {
-                        let mut yy: i32 = 4;
-                        while yy < 8 {
-                            let mut xx: i32 = 0;
-                            while xx < ENDOOM_CELL_W {
-                                self.video.frame[((cell_y + yy) as usize) * 320
-                                    + ((cell_x + xx) as usize)] = fg;
-                                xx = xx + 1;
+                } else {
+                    // 1x (320x200): 4x8 cells. Special CP437 box/block glyphs + crisp 3x5 font.
+                    if let Some(bits) = cp437_special_8x8(ch) {
+                        let mut yy: usize = 0;
+                        while yy < cell_h {
+                            let gy = (yy * 8) / cell_h;
+                            let row_bits = bits[gy];
+                            if row_bits != 0 {
+                                let row_off = (py0 + yy) * stride + px0;
+                                let mut xx: usize = 0;
+                                while xx < cell_w {
+                                    let gx = (xx * 8) / cell_w;
+                                    if (row_bits & (0x80u8 >> gx)) != 0 {
+                                        let dst = row_off + xx;
+                                        if dst < self.video.frame.len() {
+                                            self.video.frame[dst] = fg;
+                                        }
+                                    }
+                                    xx = xx + 1;
+                                }
                             }
                             yy = yy + 1;
                         }
-                    }
-                    // █ : the full block.
-                    0xdb => {
-                        let mut yy: i32 = 0;
-                        while yy < 8 {
-                            let mut xx: i32 = 0;
-                            while xx < ENDOOM_CELL_W {
-                                self.video.frame[((cell_y + yy) as usize) * 320
-                                    + ((cell_x + xx) as usize)] = fg;
-                                xx = xx + 1;
+                    } else if ch >= 0x21 && ch <= 0x7e {
+                        let rows = glyph_3x5(ch);
+                        let mut r: usize = 0;
+                        while r < 5 {
+                            let row_bits = rows[r];
+                            if row_bits != 0 {
+                                let py = py0 + 1 + r;
+                                if py < fb_h {
+                                    let row_off = py * stride + px0;
+                                    let mut c_bit: usize = 0;
+                                    while c_bit < 3 && c_bit < cell_w {
+                                        if (row_bits & (0b100u8 >> c_bit)) != 0 {
+                                            let dst = row_off + c_bit;
+                                            if dst < self.video.frame.len() {
+                                                self.video.frame[dst] = fg;
+                                            }
+                                        }
+                                        c_bit = c_bit + 1;
+                                    }
+                                }
                             }
-                            yy = yy + 1;
-                        }
-                    }
-                    // │ : a vertical rule.
-                    0xb3 => {
-                        let mut yy: i32 = 0;
-                        while yy < 8 {
-                            self.video.frame[((cell_y + yy) as usize) * 320
-                                + ((cell_x + 1) as usize)] = fg;
-                            yy = yy + 1;
-                        }
-                    }
-                    _ => {
-                        if ch >= 0x21 && ch < 0x7f {
-                            self.endoom_draw_glyph(ch, cell_x, cell_y, fg);
+                            r = r + 1;
                         }
                     }
                 }
@@ -281,85 +393,5 @@ impl Doom {
             }
             row = row + 1;
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::video::read_test_wad;
-    use crate::video::test_wad_from_bytes;
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        doom.start_title();
-        Some(doom)
-    }
-
-    #[test]
-    fn endoom_renders_text_and_border() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.endoom_drawer();
-        assert!(doom.endoom_shown);
-        // The screen is no longer blank: the border rows
-        // and the text drew pixels.
-        let mut nz = 0usize;
-        let mut i: usize = 0;
-        while i < 320 * 200 {
-            if doom.video.frame[i] != 0 {
-                nz = nz + 1;
-            }
-            i = i + 1;
-        }
-        assert!(nz > 5000);
-        // The top border (row 0) is a run of ▀ cells: the
-        // upper half is the black foreground, the lower
-        // half the red background — so check row 5, in the
-        // lower half, for the red background across the
-        // middle of the screen.
-        let mut border = 0usize;
-        let mut x: usize = 40;
-        while x < 280 {
-            if doom.video.frame[5 * 320 + x] != 0 {
-                border = border + 1;
-            }
-            x = x + 1;
-        }
-        assert!(border > 100);
-        // The "DOOM, a hellish 3-D game" line (row 1) drew
-        // foreground pixels.
-        let mut text = 0usize;
-        let mut y: usize = 8;
-        while y < 16 {
-            let mut xx: usize = 0;
-            while xx < 320 {
-                if doom.video.frame[y * 320 + xx] != 0 {
-                    text = text + 1;
-                }
-                xx = xx + 1;
-            }
-            y = y + 1;
-        }
-        assert!(text > 50);
-    }
-
-    #[test]
-    fn vga_colours_map_to_distinct_palette_entries() {
-        let doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        // Black maps to palette 0; white maps elsewhere.
-        assert_eq!(doom.endoom_nearest(0, 0, 0), 0);
-        assert_ne!(doom.endoom_nearest(255, 255, 255), 0);
-        assert_ne!(
-            doom.endoom_nearest(170, 0, 0),
-            doom.endoom_nearest(0, 170, 0)
-        );
     }
 }

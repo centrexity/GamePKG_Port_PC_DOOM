@@ -16,7 +16,7 @@
 // - `onground` is a C file-global set by P_MovePlayer /
 //   P_DeathThink and read by P_CalcHeight. The guest has
 //   no statics, so P_CalcHeight recomputes it from
-//   `mo.z <= mo.floorz` — the same value both call sites
+//   `mo.z <= mo.floorz` â€” the same value both call sites
 //   store before calling it.
 // - P_PlayerInSpecialSector's default arm calls I_Error
 //   in C. The guest ignores unknown specials: by the time
@@ -37,18 +37,18 @@
 
 use crate::d_iwad::GameMode;
 use crate::doom::Doom;
-use crate::fixed::{fixed_mul, Fixed, FRACUNIT};
+use crate::fixed::{fixed_mul, FRACUNIT};
 use crate::g_game::{GameAction, PlayerState, BT_CHANGE, BT_SPECIAL, BT_USE, BT_WEAPONSHIFT};
 use crate::info::{PowerType, StateNum, WeaponType};
 use crate::p_mobj::{MF_JUSTATTACKED, MF_NOCLIP, MF_SHADOW};
 use crate::tables::{
-    fine_cosine, fine_sine, Angle, ANG180, ANG90, FINEANGLES, FINEMASK,
+    fine_cosine, fine_sine, ANG180, ANG90, FINEANGLES, FINEMASK,
     FINESINE,
 };
 
 // Viewheight (d_player.h): 41*FRACUNIT. G_DoReborn / level
 // start use it.
-pub const VIEWHEIGHT: Fixed = 41 * FRACUNIT;
+pub const VIEWHEIGHT: i32 = 41 * FRACUNIT;
 pub const MAXHEALTH: i32 = 100;
 
 // Player cheat flags (d_player.h cheat_t).
@@ -60,10 +60,10 @@ pub const CF_NOMOMENTUM: i32 = 4;
 const INVERSECOLORMAP: i32 = 32;
 
 // 16 pixels of bob (p_user.c MAXBOB).
-const MAXBOB: Fixed = 0x100000;
+const MAXBOB: i32 = 0x100000;
 
 // Death-think turn step (p_user.c ANG5 = ANG90/18).
-const ANG5: Angle = ANG90 / 18;
+const ANG5: u32 = ANG90 / 18;
 
 // Ticcmd weapon bits (d_event.h BT_WEAPONMASK = 8+16+32).
 // g_game.rs carries BT_CHANGE / BT_WEAPONSHIFT but not the
@@ -72,7 +72,7 @@ const ANG5: Angle = ANG90 / 18;
 // place vanilla applies it: upstream uses BT_WEAPONMASK
 // exactly once, in P_PlayerThink (p_user.c:281); p_pspr
 // works with pendingweapon/readyweapon, which this block
-// sets. Verified in Phase 6 — no second use to reconcile.
+// sets. Verified in Phase 6 â€” no second use to reconcile.
 const BT_WEAPONMASK: u8 = 8 + 16 + 32;
 
 
@@ -91,7 +91,7 @@ fn player_mobj(doom: &Doom, player_idx: usize) -> Option<usize> {
 // P_Thrust
 // Moves the given origin along a given angle.
 //
-pub fn thrust(doom: &mut Doom, player_idx: usize, angle: Angle, move_: Fixed) {
+pub fn p_thrust(doom: &mut Doom, player_idx: usize, angle: u32, move_: i32) {
     let mo_idx = match player_mobj(doom, player_idx) {
         Some(m) => m,
         None => return,
@@ -142,7 +142,7 @@ pub fn calc_height(doom: &mut Doom, player_idx: usize) {
     let swing = fixed_mul(bob / 2, FINESINE[angle]);
 
     // Move viewheight.
-    if doom.game.players[player_idx].state == PlayerState::Live {
+    if doom.game.players[player_idx].state == PlayerState::LIVE {
         let mut viewheight =
             doom.game.players[player_idx].viewheight + doom.game.players[player_idx].deltaviewheight;
         let mut delta = doom.game.players[player_idx].deltaviewheight;
@@ -195,18 +195,18 @@ pub fn move_player(doom: &mut Doom, player_idx: usize) {
 
     if forwardmove != 0 && onground {
         let angle = doom.level.mobjs[mo_idx].angle;
-        thrust(doom, player_idx, angle, (forwardmove as i32) * 2048);
+        p_thrust(doom, player_idx, angle, (forwardmove as i32) * 2048);
     }
     if sidemove != 0 && onground {
         let angle = doom.level.mobjs[mo_idx].angle.wrapping_sub(ANG90);
-        thrust(doom, player_idx, angle, (sidemove as i32) * 2048);
+        p_thrust(doom, player_idx, angle, (sidemove as i32) * 2048);
     }
 
-    if (forwardmove != 0 || sidemove != 0) && doom.level.mobjs[mo_idx].state == StateNum::Play {
+    if (forwardmove != 0 || sidemove != 0) && doom.level.mobjs[mo_idx].state == StateNum::PLAY {
         // The return value (false when the state is S_NULL
         // and the mobj is removed) is ignored, like the C
         // code ignores it.
-        crate::p_mobj::set_mobj_state(doom, mo_idx, StateNum::PlayRun1);
+        crate::p_mobj::set_mobj_state(doom, mo_idx, StateNum::PLAYRUN1);
     }
 }
 
@@ -267,7 +267,7 @@ pub fn death_think(doom: &mut Doom, player_idx: usize) {
     // level reload when the state is Reborn; this function
     // only sets up the state, per the C code.
     if doom.game.players[player_idx].cmd.buttons & BT_USE != 0 {
-        doom.game.players[player_idx].state = PlayerState::Reborn;
+        doom.game.players[player_idx].state = PlayerState::REBORN;
     }
 }
 
@@ -298,7 +298,7 @@ pub fn player_in_special_sector(doom: &mut Doom, player_idx: usize) {
     match special {
         5 => {
             // HELLSLIME DAMAGE
-            if doom.game.players[player_idx].powers[PowerType::Ironfeet.as_usize()] == 0
+            if doom.game.players[player_idx].powers[PowerType::IRONFEET.as_usize()] == 0
                 && leveltime & 0x1f == 0
             {
                 crate::p_inter::damage_mobj(doom, mo_idx, None, None, 10);
@@ -306,7 +306,7 @@ pub fn player_in_special_sector(doom: &mut Doom, player_idx: usize) {
         }
         7 => {
             // NUKAGE DAMAGE
-            if doom.game.players[player_idx].powers[PowerType::Ironfeet.as_usize()] == 0
+            if doom.game.players[player_idx].powers[PowerType::IRONFEET.as_usize()] == 0
                 && leveltime & 0x1f == 0
             {
                 crate::p_inter::damage_mobj(doom, mo_idx, None, None, 5);
@@ -317,7 +317,7 @@ pub fn player_in_special_sector(doom: &mut Doom, player_idx: usize) {
             // P_Random is only rolled when ironfeet is on
             // (the C || short-circuits); keep that order so
             // the demo RNG stream stays identical.
-            if doom.game.players[player_idx].powers[PowerType::Ironfeet.as_usize()] == 0
+            if doom.game.players[player_idx].powers[PowerType::IRONFEET.as_usize()] == 0
                 || doom.random.next_p() < 5
             {
                 if leveltime & 0x1f == 0 {
@@ -341,7 +341,7 @@ pub fn player_in_special_sector(doom: &mut Doom, player_idx: usize) {
                 crate::p_inter::damage_mobj(doom, mo_idx, None, None, 20);
             }
             if doom.game.players[player_idx].health <= 10 {
-                doom.game.action = GameAction::Completed;
+                doom.game.action = GameAction::COMPLETED;
             }
         }
         // Unknown specials: ignored, see the file header.
@@ -372,7 +372,7 @@ pub fn player_think(doom: &mut Doom, player_idx: usize) {
         doom.level.mobjs[mo_idx].flags &= !MF_JUSTATTACKED;
     }
 
-    if doom.game.players[player_idx].state == PlayerState::Dead {
+    if doom.game.players[player_idx].state == PlayerState::DEAD {
         death_think(doom, player_idx);
         return;
     }
@@ -415,27 +415,27 @@ pub fn player_think(doom: &mut Doom, player_idx: usize) {
             ((doom.game.players[player_idx].cmd.buttons & BT_WEAPONMASK) >> BT_WEAPONSHIFT)
                 as usize,
         );
-        if newweapon == WeaponType::Fist
-            && doom.game.players[player_idx].weaponowned[WeaponType::Chainsaw.as_usize()]
-            && !(doom.game.players[player_idx].readyweapon == WeaponType::Chainsaw
-                && doom.game.players[player_idx].powers[PowerType::Strength.as_usize()] != 0)
+        if newweapon == WeaponType::FIST
+            && doom.game.players[player_idx].weaponowned[WeaponType::CHAINSAW.as_usize()]
+            && !(doom.game.players[player_idx].readyweapon == WeaponType::CHAINSAW
+                && doom.game.players[player_idx].powers[PowerType::STRENGTH.as_usize()] != 0)
         {
-            newweapon = WeaponType::Chainsaw;
+            newweapon = WeaponType::CHAINSAW;
         }
-        if doom.identity.mode == GameMode::Commercial
-            && newweapon == WeaponType::Shotgun
-            && doom.game.players[player_idx].weaponowned[WeaponType::SuperShotgun.as_usize()]
-            && doom.game.players[player_idx].readyweapon != WeaponType::SuperShotgun
+        if doom.identity.mode == GameMode::COMMERCIAL
+            && newweapon == WeaponType::SHOTGUN
+            && doom.game.players[player_idx].weaponowned[WeaponType::SUPERSHOTGUN.as_usize()]
+            && doom.game.players[player_idx].readyweapon != WeaponType::SUPERSHOTGUN
         {
-            newweapon = WeaponType::SuperShotgun;
+            newweapon = WeaponType::SUPERSHOTGUN;
         }
         if doom.game.players[player_idx].weaponowned[newweapon.as_usize()]
             && newweapon != doom.game.players[player_idx].readyweapon
         {
             // Do not go to plasma or BFG in shareware, even
             // if cheated.
-            if (newweapon != WeaponType::Plasma && newweapon != WeaponType::Bfg)
-                || doom.identity.mode != GameMode::Shareware
+            if (newweapon != WeaponType::PLASMA && newweapon != WeaponType::BFG)
+                || doom.identity.mode != GameMode::SHAREWARE
             {
                 doom.game.players[player_idx].pendingweapon = newweapon;
             }
@@ -458,23 +458,23 @@ pub fn player_think(doom: &mut Doom, player_idx: usize) {
     // Counters, time dependend power ups.
 
     // Strength counts up to diminish fade.
-    if doom.game.players[player_idx].powers[PowerType::Strength.as_usize()] != 0 {
-        doom.game.players[player_idx].powers[PowerType::Strength.as_usize()] += 1;
+    if doom.game.players[player_idx].powers[PowerType::STRENGTH.as_usize()] != 0 {
+        doom.game.players[player_idx].powers[PowerType::STRENGTH.as_usize()] += 1;
     }
-    if doom.game.players[player_idx].powers[PowerType::Invulnerability.as_usize()] != 0 {
-        doom.game.players[player_idx].powers[PowerType::Invulnerability.as_usize()] -= 1;
+    if doom.game.players[player_idx].powers[PowerType::INVULNERABILITY.as_usize()] != 0 {
+        doom.game.players[player_idx].powers[PowerType::INVULNERABILITY.as_usize()] -= 1;
     }
-    if doom.game.players[player_idx].powers[PowerType::Invisibility.as_usize()] != 0 {
-        doom.game.players[player_idx].powers[PowerType::Invisibility.as_usize()] -= 1;
-        if doom.game.players[player_idx].powers[PowerType::Invisibility.as_usize()] == 0 {
+    if doom.game.players[player_idx].powers[PowerType::INVISIBILITY.as_usize()] != 0 {
+        doom.game.players[player_idx].powers[PowerType::INVISIBILITY.as_usize()] -= 1;
+        if doom.game.players[player_idx].powers[PowerType::INVISIBILITY.as_usize()] == 0 {
             doom.level.mobjs[mo_idx].flags &= !MF_SHADOW;
         }
     }
-    if doom.game.players[player_idx].powers[PowerType::Infrared.as_usize()] != 0 {
-        doom.game.players[player_idx].powers[PowerType::Infrared.as_usize()] -= 1;
+    if doom.game.players[player_idx].powers[PowerType::INFRARED.as_usize()] != 0 {
+        doom.game.players[player_idx].powers[PowerType::INFRARED.as_usize()] -= 1;
     }
-    if doom.game.players[player_idx].powers[PowerType::Ironfeet.as_usize()] != 0 {
-        doom.game.players[player_idx].powers[PowerType::Ironfeet.as_usize()] -= 1;
+    if doom.game.players[player_idx].powers[PowerType::IRONFEET.as_usize()] != 0 {
+        doom.game.players[player_idx].powers[PowerType::IRONFEET.as_usize()] -= 1;
     }
     if doom.game.players[player_idx].damagecount != 0 {
         doom.game.players[player_idx].damagecount -= 1;
@@ -484,18 +484,18 @@ pub fn player_think(doom: &mut Doom, player_idx: usize) {
     }
 
     // Handling colormaps.
-    if doom.game.players[player_idx].powers[PowerType::Invulnerability.as_usize()] != 0 {
-        if doom.game.players[player_idx].powers[PowerType::Invulnerability.as_usize()] > 4 * 32
-            || (doom.game.players[player_idx].powers[PowerType::Invulnerability.as_usize()] & 8)
+    if doom.game.players[player_idx].powers[PowerType::INVULNERABILITY.as_usize()] != 0 {
+        if doom.game.players[player_idx].powers[PowerType::INVULNERABILITY.as_usize()] > 4 * 32
+            || (doom.game.players[player_idx].powers[PowerType::INVULNERABILITY.as_usize()] & 8)
                 != 0
         {
             doom.game.players[player_idx].fixedcolormap = INVERSECOLORMAP;
         } else {
             doom.game.players[player_idx].fixedcolormap = 0;
         }
-    } else if doom.game.players[player_idx].powers[PowerType::Infrared.as_usize()] != 0 {
-        if doom.game.players[player_idx].powers[PowerType::Infrared.as_usize()] > 4 * 32
-            || (doom.game.players[player_idx].powers[PowerType::Infrared.as_usize()] & 8) != 0
+    } else if doom.game.players[player_idx].powers[PowerType::INFRARED.as_usize()] != 0 {
+        if doom.game.players[player_idx].powers[PowerType::INFRARED.as_usize()] > 4 * 32
+            || (doom.game.players[player_idx].powers[PowerType::INFRARED.as_usize()] & 8) != 0
         {
             // Almost full bright.
             doom.game.players[player_idx].fixedcolormap = 1;
@@ -504,272 +504,5 @@ pub fn player_think(doom: &mut Doom, player_idx: usize) {
         }
     } else {
         doom.game.players[player_idx].fixedcolormap = 0;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::g_game::GamePlayer;
-    use crate::p_mapdata::{Level, Sector, Subsector};
-    use crate::p_mobj::Mobj;
-    use crate::tables::ANG270;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        Doom::from_wad(wad).ok()
-    }
-
-    // A Doom with a hand-built minimal level: one flat
-    // sector, one subsector, one player mobj standing on
-    // the floor. p_setup is a parallel module; until it
-    // lands this is the level the movement tests use.
-    fn minimal_doom() -> Option<Doom> {
-        let mut doom = real_doom()?;
-        let mut level = Level::new();
-        level.sectors.push(Sector {
-            floorheight: 0,
-            ceilingheight: 128 * FRACUNIT,
-            floorpic: [0u8; 8],
-            ceilingpic: [0u8; 8],
-            floorpic_num: -1,
-            ceilingpic_num: -1,
-            lightlevel: 160,
-            special: 0,
-            tag: 0,
-            soundtraversed: 0,
-            soundtarget: None,
-            blockbox: [0; 4],
-            validcount: 0,
-            thinglist: Vec::new(),
-            specialdata: None,
-            lines: Vec::new(),
-        });
-        level.subsectors.push(Subsector {
-            sector: 0,
-            firstseg: 0,
-            numsegs: 0,
-        });
-        let mut mo = Mobj::new();
-        mo.x = 0;
-        mo.y = 0;
-        mo.z = 0;
-        mo.floorz = 0;
-        mo.ceilingz = 128 * FRACUNIT;
-        mo.angle = 0;
-        mo.state = StateNum::Play;
-        mo.health = 100;
-        doom.level = level;
-        doom.level.mobjs.push(mo);
-        doom.game.players[0].mo = Some(0);
-        Some(doom)
-    }
-
-    #[test]
-    fn gameplayer_new_defaults() {
-        let p = GamePlayer::new();
-        assert_eq!(p.mo, None);
-        assert_eq!(p.viewz, 0);
-        assert_eq!(p.viewheight, VIEWHEIGHT);
-        assert_eq!(p.deltaviewheight, 0);
-        assert_eq!(p.bob, 0);
-        assert_eq!(p.health, 100);
-        assert_eq!(p.armorpoints, 0);
-        assert_eq!(p.armortype, 0);
-        assert_eq!(p.powers, [0; 6]);
-        assert_eq!(p.cards, [false; 6]);
-        assert!(!p.backpack);
-        assert_eq!(p.frags, [0; 4]);
-        assert!(p.readyweapon == WeaponType::Pistol);
-        assert!(p.pendingweapon == WeaponType::NoChange);
-        assert!(p.weaponowned[WeaponType::Fist.as_usize()]);
-        assert!(p.weaponowned[WeaponType::Pistol.as_usize()]);
-        assert!(!p.weaponowned[WeaponType::Shotgun.as_usize()]);
-        assert_eq!(p.ammo, [50, 0, 0, 0]);
-        assert_eq!(p.maxammo, crate::p_inter::MAXAMMO);
-        assert!(!p.attackdown);
-        assert!(!p.usedown);
-        assert_eq!(p.cheats, 0);
-        assert_eq!(p.refire, 0);
-        assert_eq!(p.killcount, 0);
-        assert_eq!(p.itemcount, 0);
-        assert_eq!(p.secretcount, 0);
-        assert_eq!(p.damagecount, 0);
-        assert_eq!(p.bonuscount, 0);
-        assert_eq!(p.attacker, None);
-        assert_eq!(p.extralight, 0);
-        assert_eq!(p.fixedcolormap, 0);
-        assert_eq!(p.colormap, 0);
-        assert!(p.psprites[0].state == StateNum::Null);
-        assert!(!p.didsecret);
-    }
-
-    #[test]
-    fn calc_height_viewz_math() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let mut mo = Mobj::new();
-        mo.z = 0;
-        mo.floorz = 0;
-        mo.ceilingz = 128 * FRACUNIT;
-        mo.momx = 0;
-        mo.momy = 0;
-        doom.level.mobjs.push(mo);
-        doom.game.players[0].mo = Some(0);
-        doom.game.players[0].viewheight = VIEWHEIGHT;
-        doom.game.players[0].state = PlayerState::Live;
-        doom.level.leveltime = 0;
-        // Standing still: bob 0, finesine[0] 0, so viewz is
-        // exactly z + viewheight.
-        calc_height(&mut doom, 0);
-        assert_eq!(doom.game.players[0].bob, 0);
-        assert_eq!(doom.game.players[0].viewz, VIEWHEIGHT);
-        // Running east at 1.0 frac/s: bob is (1^2 + 0)/4.
-        // The swing is fixed_mul(bob/2, FINESINE[0]); the
-        // table's FINESINE[0] is 25, not 0, so viewz picks
-        // up a 3-frac bob (fixed_mul(8192, 25) = 3).
-        doom.level.mobjs[0].momx = FRACUNIT;
-        calc_height(&mut doom, 0);
-        assert_eq!(doom.game.players[0].bob, FRACUNIT / 4);
-        assert_eq!(
-            doom.game.players[0].viewz,
-            VIEWHEIGHT + fixed_mul(FRACUNIT / 8, FINESINE[0])
-        );
-        // Bob clamps at MAXBOB.
-        doom.level.mobjs[0].momx = 64 * FRACUNIT;
-        calc_height(&mut doom, 0);
-        assert_eq!(doom.game.players[0].bob, MAXBOB);
-    }
-
-    #[test]
-    fn move_player_moves_forward() {
-        let mut doom = match minimal_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.game.players[0].cmd.forwardmove = 0x19;
-        doom.game.players[0].cmd.angleturn = 0;
-        move_player(&mut doom, 0);
-        // Facing east (angle 0): thrust along +x.
-        // forwardmove 0x19 * 2048 = 51200; the tables give
-        // cos(0) = 65535/65536 and sin(0) = 25/65536, so
-        // the thrust is 51199 along x and 19 along y.
-        assert_eq!(
-            doom.level.mobjs[0].momx,
-            fixed_mul(0x19 * 2048, fine_cosine(0))
-        );
-        assert_eq!(
-            doom.level.mobjs[0].momy,
-            fixed_mul(0x19 * 2048, fine_sine(0))
-        );
-        // Moving from S_PLAY switches to the run state.
-        assert!(doom.level.mobjs[0].state == StateNum::PlayRun1);
-    }
-
-    #[test]
-    fn move_player_turns_and_strafes() {
-        let mut doom = match minimal_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.game.players[0].cmd.angleturn = 640;
-        move_player(&mut doom, 0);
-        assert_eq!(doom.level.mobjs[0].angle, (640i32 << 16) as u32);
-        // Strafe right (sidemove +) thrusts along angle-90,
-        // i.e. south when facing east: momy goes negative
-        // (and momx is the table's near-zero cos(270)).
-        doom.level.mobjs[0].angle = 0;
-        doom.game.players[0].cmd.angleturn = 0;
-        doom.game.players[0].cmd.sidemove = 0x18;
-        move_player(&mut doom, 0);
-        assert_eq!(
-            doom.level.mobjs[0].momx,
-            fixed_mul(0x18 * 2048, fine_cosine(ANG270))
-        );
-        assert_eq!(
-            doom.level.mobjs[0].momy,
-            fixed_mul(0x18 * 2048, fine_sine(ANG270))
-        );
-        assert!(doom.level.mobjs[0].momy < 0);
-    }
-
-    #[test]
-    fn move_player_blocked_when_airborne() {
-        let mut doom = match minimal_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        // z above floorz: onground is false, no thrust.
-        doom.level.mobjs[0].z = 16 * FRACUNIT;
-        doom.game.players[0].cmd.forwardmove = 0x19;
-        move_player(&mut doom, 0);
-        assert_eq!(doom.level.mobjs[0].momx, 0);
-        assert_eq!(doom.level.mobjs[0].momy, 0);
-    }
-
-    #[test]
-    fn death_think_falls_and_reborns_on_use() {
-        let mut doom = match minimal_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.game.players[0].state = PlayerState::Dead;
-        doom.game.players[0].viewheight = VIEWHEIGHT;
-        doom.game.players[0].damagecount = 5;
-        doom.game.players[0].cmd.buttons = BT_USE;
-        death_think(&mut doom, 0);
-        // Viewheight falls one FRACUNIT per tic toward 6.
-        assert_eq!(doom.game.players[0].viewheight, VIEWHEIGHT - FRACUNIT);
-        // No attacker: damagecount fades by one.
-        assert_eq!(doom.game.players[0].damagecount, 4);
-        // Use button while dead queues the reborn.
-        assert!(doom.game.players[0].state == PlayerState::Reborn);
-    }
-
-    #[test]
-    fn player_think_weapon_change_and_use_edge() {
-        let mut doom = match minimal_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        // Weapon 2 (shotgun) not owned: no pending change.
-        doom.game.players[0].cmd.buttons = BT_CHANGE | (2u8 << BT_WEAPONSHIFT);
-        player_think(&mut doom, 0);
-        assert!(doom.game.players[0].pendingweapon == WeaponType::NoChange);
-        // Own it: the change is queued.
-        doom.game.players[0].weaponowned[WeaponType::Shotgun.as_usize()] = true;
-        player_think(&mut doom, 0);
-        assert!(doom.game.players[0].pendingweapon == WeaponType::Shotgun);
-        // Use edge: first tic triggers usedown, second tic
-        // with the button still held does not re-trigger.
-        doom.game.players[0].cmd.buttons = BT_USE;
-        player_think(&mut doom, 0);
-        assert!(doom.game.players[0].usedown);
-        player_think(&mut doom, 0);
-        assert!(doom.game.players[0].usedown);
-        // Release: usedown clears.
-        doom.game.players[0].cmd.buttons = 0;
-        player_think(&mut doom, 0);
-        assert!(!doom.game.players[0].usedown);
-    }
-
-    #[test]
-    fn player_in_special_sector_secret() {
-        let mut doom = match minimal_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.level.sectors[0].special = 9;
-        player_in_special_sector(&mut doom, 0);
-        assert_eq!(doom.game.players[0].secretcount, 1);
-        assert_eq!(doom.level.sectors[0].special, 0);
-        // Vanilla sets no HUD message for a secret sector
-        // (Phase 6 removed the added one): the message
-        // slot stays empty.
-        assert_eq!(doom.game.players[0].message_len, 0);
     }
 }

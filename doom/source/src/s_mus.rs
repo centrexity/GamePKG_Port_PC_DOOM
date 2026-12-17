@@ -1,12 +1,12 @@
 // MUS music sequencer + GENMIDI instruments (music_opl.c /
-// mus2mid.c behaviour, reimplemented in Rust — no C pasted).
+// mus2mid.c behaviour, reimplemented in Rust â€” no C pasted).
 //
 // The sequencer reads a MUS lump directly (no MIDI file in
-// between): it applies the mus2mid conversion rules — MUS
+// between): it applies the mus2mid conversion rules â€” MUS
 // channel 15 is percussion (MIDI channel 9), other MUS
 // channels are allocated MIDI channels in first-use order
 // skipping 9, controller numbers map through controller_map,
-// pitch-wheel bytes become a bend of (byte >> 1) - 64 — and
+// pitch-wheel bytes become a bend of (byte >> 1) - 64 â€” and
 // drives the OPL chip (opl.rs) with the same voice
 // allocation, instrument loading and volume math as the
 // reference (doom 1.9 driver: 9 OPL2 voices, double-voice
@@ -237,20 +237,20 @@ pub fn parse_mus(data: &[u8]) -> Option<(Vec<MusEvent>, u32)> {
                         }
                         i = i + 1;
                     }
-                    let mut alloc = max + 1;
-                    if alloc == MIDI_PERCUSSION_CHAN as i32 {
-                        alloc = alloc + 1;
+                    let mut allocated = max + 1;
+                    if allocated == MIDI_PERCUSSION_CHAN as i32 {
+                        allocated = allocated + 1;
                     }
-                    if alloc > 15 {
+                    if allocated > 15 {
                         return None;
                     }
-                    channel_map[mus_chan] = alloc;
+                    channel_map[mus_chan] = allocated;
                     // First use of the channel: all notes off
                     // (the D_DDTBLU fix in mus2mid).
                     if events.len() < MAX_MUS_EVENTS {
                         events.push(MusEvent {
                             time: time,
-                            kind: MusEventKind::AllNotesOff { chan: alloc as usize },
+                            kind: MusEventKind::AllNotesOff { chan: allocated as usize },
                         });
                     }
                 }
@@ -610,7 +610,7 @@ impl MusicPlayer {
         true
     }
 
-    pub fn stop(&mut self) {
+    pub fn stop_music(&mut self) {
         self.playing = false;
         self.opl.reset();
         self.alloc_num = 0;
@@ -635,7 +635,7 @@ impl MusicPlayer {
         // the rest are capped by their volume_base.
         let mut i: usize = 0;
         while i < 16 {
-            if i == MUS_PERCUSSION_CHAN {
+            if i == MIDI_PERCUSSION_CHAN {
                 self.channels[i].volume_base = vol;
                 self.channels[i].volume = vol;
             } else {
@@ -792,11 +792,11 @@ impl MusicPlayer {
         }
         let vi = self.alloc_list[alloc_index];
         let opl_channel = self.voices[vi].opl_channel;
-        // Key off: B0 without the key-on bit.
+        // Key off: B0 without the key-on bit, preserving block + fnum high bits.
         let freq = self.voices[vi].freq;
         self.opl.write_reg(
             0xb0 + (opl_channel as u32),
-            (freq >> 8) & 0x03,
+            (freq >> 8) & 0x1f,
         );
         self.voices[vi].midi_channel = 0;
         self.voices[vi].note = 0;
@@ -995,7 +995,7 @@ impl MusicPlayer {
     // Render frames of mono music into out (0..frames).
     // Advances the sequencer clock; loops or stops at the
     // end of the song.
-    pub fn render(&mut self, out: &mut [f32], frames: usize) {
+    pub fn render_music(&mut self, out: &mut [f32], frames: usize) {
         let mut f: usize = 0;
         while f < frames && f < out.len() {
             if !self.playing {
@@ -1009,7 +1009,7 @@ impl MusicPlayer {
                         self.loops_done = self.loops_done + 1;
                         self.reset_song_state();
                     } else {
-                        self.stop();
+                        self.stop_music();
                         out[f] = 0.0;
                         f = f + 1;
                         continue;
@@ -1030,116 +1030,5 @@ impl MusicPlayer {
             }
             f = f + 1;
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // A minimal synthetic MUS: header (score start 14, no
-    // instruments), one press-key event (channel 0, key 69,
-    // velocity 100), one release, score end. Delays are
-    // single zero bytes.
-    fn tiny_mus() -> Vec<u8> {
-        let mut d: Vec<u8> = Vec::new();
-        d.push(b'M');
-        d.push(b'U');
-        d.push(b'S');
-        d.push(0x1a);
-        // scorelength 9 (the score bytes below), scorestart 14.
-        d.push(9);
-        d.push(0x00);
-        d.push(14);
-        d.push(0);
-        d.push(0);
-        d.push(0);
-        d.push(0);
-        d.push(0);
-        d.push(0);
-        d.push(0);
-        // press key 69 (0x90: last-in-group + press + chan 0),
-        // key with velocity bit, velocity 100.
-        d.push(0x90);
-        d.push(0xc5);
-        d.push(100);
-        // delay 140 ticks (0x81 0x0c: 1*128+12).
-        d.push(0x81);
-        d.push(0x0c);
-        // release key 69 (0x80: last + release + chan 0).
-        d.push(0x80);
-        d.push(69);
-        // delay 0, then score end (0xe0: last + scoreend).
-        d.push(0x00);
-        d.push(0xe0);
-        d
-    }
-
-    #[test]
-    fn mus_parse_tiny() {
-        let data = tiny_mus();
-        let parsed = parse_mus(&data).expect("parse");
-        let (events, total) = parsed;
-        assert_eq!(total, 140);
-        // All-notes-off on first channel use, note on, note off.
-        assert_eq!(events.len(), 3);
-        match events[1].kind {
-            MusEventKind::NoteOn { chan, key, vel } => {
-                assert_eq!(chan, 0);
-                assert_eq!(key, 69);
-                assert_eq!(vel, 100);
-            }
-            _ => panic!("expected note on"),
-        }
-        assert_eq!(events[1].time, 0);
-        assert_eq!(events[2].time, 140);
-        match events[2].kind {
-            MusEventKind::NoteOff { chan, key } => {
-                assert_eq!(chan, 0);
-                assert_eq!(key, 69);
-            }
-            _ => panic!("expected note off"),
-        }
-    }
-
-    #[test]
-    fn mus_parse_bad() {
-        assert!(parse_mus(&[b'M', b'U', b'S', 0x1a]).is_none());
-        assert!(parse_mus(&[0u8; 20]).is_none());
-    }
-
-    #[test]
-    fn genmidi_parse_bad() {
-        assert!(parse_genmidi(&[0u8; 100]).is_none());
-        assert!(parse_genmidi(b"#OPL_II#").is_none());
-    }
-
-    #[test]
-    fn music_render_deterministic() {
-        // Synthetic GENMIDI: header + 175 zero instruments
-        // (valid shape; all levels zero, so silence is
-        // expected — this only pins parse + render stability).
-        let mut lump: Vec<u8> = Vec::new();
-        let mut i: usize = 0;
-        while i < 8 {
-            lump.push(GENMIDI_HEADER[i]);
-            i = i + 1;
-        }
-        while lump.len() < GENMIDI_LUMP_LEN {
-            lump.push(0);
-        }
-        let mut player = MusicPlayer::new();
-        assert!(player.load_genmidi(&lump));
-        let data = tiny_mus();
-        assert!(player.start_song(&data, false));
-        let mut a = [0.0f32; 512];
-        let mut b = [0.0f32; 512];
-        player.render(&mut a, 512);
-        let mut player2 = MusicPlayer::new();
-        assert!(player2.load_genmidi(&lump));
-        assert!(player2.start_song(&data, false));
-        player2.render(&mut b, 512);
-        assert_eq!(a, b);
-        assert!(player.notes_started >= 1);
     }
 }

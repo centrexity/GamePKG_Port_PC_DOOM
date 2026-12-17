@@ -17,12 +17,14 @@ pack `doom/` with `gamepkg pack doom --key /path/to/creator.key -o /tmp/doom.gam
 Use the established publisher key identified in `creator-identity.json` for
 updates; do not generate a replacement identity for releases.
 
-Game crates remain dependency-free. System access belongs to the audited
-[GamePKG service SDK](https://github.com/centrexity/GamePKG/blob/main/docs/PORT_SERVICES.md).
-Port-specific migration inputs, where present, remain under
-`host-integration/engines/doom/`; they are not a separate trusted engine or
-a completed migration. Existing native-service and gameplay limitations remain.
-A repository split does not establish native build or gameplay qualification.
+Game crates remain dependency-free (`doom/source/`). System access belongs to
+the audited [GamePKG service SDK](https://github.com/centrexity/GamePKG/blob/main/docs/PORT_SERVICES.md)
+(`game_main` native services). The headless development harness and test suite
+live separately under `dev/` so `doom/source/` remains pure for GamePKG source
+scanning and isolated native compilation. Reference upstream behavior sources
+remain under `host-integration/engines/doom/` and are not linked into the port.
+See [DOOM.md](DOOM.md) for controls, launch options (`--render-scale 1..4`,
+`--fullscreen`, `--aspect-ratio`), SIMD optimizations, and verification results.
 
 ## Catalog and releases
 

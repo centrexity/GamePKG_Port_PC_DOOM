@@ -1272,3 +1272,52 @@ rocket group range floor 145 (splash deaths). E1M9 completion
 needs a fundamentally better exit fight or ~30 more HP/armor
 entering the basin; green-armor NE pit and west-stimpack
 underpass routes were tried and cost more than they return.
+
+
+## Phase 7 — GamePKG 0.4.x `game_main` migration, 1x–4x internal scaling, and SIMD
+
+- Migrated the guest runtime from retired `game_tick` to GamePKG 0.4.x
+  `native_service_entry = "game_main"` (`doom/source/src/runtime.rs`):
+  - Capability ROM grant kind 3 (`file_rom_view` / `file_read`)
+  - Capability save grant kind 2 (`doom-saves.blob` atomic replace via
+    `file_open` / `file_write` / `file_sync` / `file_replace`) + legacy kind 5
+    migration
+  - Launch options via `launch_settings()` (`--render-scale 1..4`,
+    `--fullscreen`/`--windowed`, `--aspect-ratio 4:3|16:9`, `--antialiasing`)
+  - Independently resizable window scaling (`window_state()` + `fit_aspect_rect`
+    + `image_create`/`present`/`image_release`)
+  - Non-destructive keyboard + mouse + gamepad merging, `` ` `` stats overlay,
+    `Alt+Enter` fullscreen toggle, `Alt+F4` clean exit, exact rational 35 Hz
+    loop (`monotonic`/`wait_until`)
+- Separated dev harness (`doom-dev`), dev `gamepkg.rs` shim, playthrough
+  scripts, and all 48 test modules out of `doom/source/` into repo-root `dev/`
+  so `doom/source/` passes GamePKG 0.4.x `source::scan`, `portability.rs`,
+  isolated native compilation, and `audit::objects` with zero exceptions.
+- Implemented true 1x–4x internal resolution scaling (`320x200` to `1280x800`)
+  across `video.rs`, `r_defs.rs`, `r_main.rs`, `r_bsp.rs`, `r_segs.rs`,
+  `r_plane.rs`, `r_sky.rs`, `r_things.rs`, `r_draw.rs`, `v_video.rs`,
+  `am_map.rs`, `f_finale.rs`, `f_wipe.rs`, `endoom.rs`, and `m_menu.rs`
+  (including live `F11` `GAMMATABLE` gamma and mouse turning/strafing).
+- Added compile-time GamePKG SIMD (`simd_u32x8_add`/`shr`, `simd_f32x8_mul`/
+  `mul_add`) in `video.rs`, `r_draw.rs`, and `s_sound.rs`.
+- Verification: `cargo test --release` in `dev/` passes 284/284 tests; vanilla
+  `TITLEPIC` (`d42d8d33`), `DEMO1`/`2`/`3`, `SAVETEST`, and 1x/2x/4x `sim_hash`
+  match bit-for-bit; headless frame times average 0.53 ms (1x), 1.45 ms (2x),
+  1.06 ms (2x heavy E3M5), and 2.81 ms (4x).
+
+## Phase 8 — Vanilla Accuracy Pass & Generic + SIMD Optimizations
+
+- **Accuracy fixes (all vanilla 1x baselines & `sim_hash` preserved bit-for-bit)**:
+  - `s_mus.rs`: fixed `release_voice` key-off masking (`& 0x1f` instead of `& 0x03`) so released notes preserve their 3-bit OPL octave `block` instead of dropping 3–5 octaves; fixed percussion channel volume filter to check remapped `MIDI_PERCUSSION_CHAN` (`9`).
+  - `opl.rs`: upgraded to YM3812-accurate synthesis — exponential `TL_GAIN[64]` (0.75 dB/step) and `SL_GAIN[16]` (3.0 dB/step) tables, full ±4-cycle FM phase modulation (`4.0 * PHASE_CYCLE`), 2-sample averaged feedback, `KSL_ROM` key-scale-level attenuation, `KSR` key-scale-rate adjustment, 3.7 Hz AM tremolo and 6.1 Hz FM vibrato LFOs, and precomputed per-register step constants.
+  - `s_sound.rs`: removed double music-volume attenuation (`s_mus` already scales OPL2 carrier TLs) and balanced OPL master gain (`0.35`, zero clipping).
+  - `r_draw.rs` / `d_main.rs`: implemented vanilla `F5` low-detail (`detailshift == 1`) pixel-doubling across wall, sprite, fuzz, translated, and span drawers; added `redraw_view_border` for `screenblocks < 10` so overlays never leave stale border pixels; fixed `M_PAUSE` patch centering for shrunk viewports.
+  - `p_inter.rs`, `f_finale.rs`, `r_things.rs`: added `AM_Stop()` on console-player death; wired Episode 3 bunny scroll pistol sound and DOOM II cast call see/death/attack sounds; used `wrapping_add` in `draw_sprite` opening-table offset.
+  - `doom.rs` / `f_wipe.rs` / `endoom.rs` / `runtime.rs`: fixed `f_wipe.rs` melt step to authentically slide/drip the old screen downward (`start[r2 - y2]`) instead of revealing over a static start screen; added live 35 Hz frame-by-frame melt in `game_main` (`Doom.live_wipe = true`); replaced the illegible 4×8 horizontally-subsampled `STCFN` `ENDOOM` hack with a native-resolution 80×25 VGA CP437 bitmap font renderer (`8×16` cells at 2× `640×400`, `12×24` at 3×, `16×32` at 4×, crisp 3×5-in-4×8 at 1×) with palette-0 reset; fixed stray post-`present()` cursor reset in `runtime.rs` and switched to unlocked OS cursor hiding (`cursor_visible(false)` while focused, no `cursor_locked`).
+- **Generic & GamePKG SIMD optimizations**:
+  - Zero-copy wall texture columns (`r_data.rs`, `r_segs.rs`, `r_sky.rs`) and visplane flats (`r_plane.rs`), unchanged-span skipping, tight `vis.x1..=vis.x2` sprite clip copies and stack-allocated vissprite sort (`r_things.rs`), cached `STARMS` lump (`st_stuff.rs`), hoisted bezel lookups (`r_draw.rs`), and 1x/2x/4x scale-specialized patch blits (`v_video.rs`).
+  - GamePKG SIMD (`simd_u32x8_add`/`shl`/`shr`, `simd_f32x8_add`/`mul`/`mul_add`/`abs`/`max`/`dot`) in `video.rs` (256-entry RGBA8 LUT + 8-pixel streaming), `r_draw.rs` (`draw_column`, `draw_sprite_column`, `draw_span` with short-run guards & hoisted bounds), `opl.rs` (8-sample batched OPL2 rendering), and `s_sound.rs` (hoisted per-tic gains + SIMD stereo mixing and peak/RMS metering).
+- **Verification**:
+  - `cargo test --release` in `dev/`: **290 passed; 0 failed** (6 new tests for OPL2 TL/FM, MUS key-off block bits, low-detail pixel doubling, live melt wipe, downward melt dripping, and 2× native VGA `ENDOOM`).
+  - Baselines bit-exact: `TITLEPIC` `d42d8d33`, `E1M1 1x` 0/64,000 diffs, `DEMO1` `050fe17d`/`49585b58`/`03640909`, `DEMO2` `6fb3aaad`/`7212c867`/`5ab43ab0`, `DEMO3` `6eff80b9`/`e4bc2184`/`d9e5bca0`, `SAVETEST` `50c08603` -> `169d85e4`.
+  - Portable release frametimes: `demo1` 1x `0.53 ms`, 2x `0.74 ms` (`1.70×`), 4x `2.07 ms` (`2.03×`); `heavy` E3M5 1x `0.39 ms`, 2x `0.45 ms` (`2.25×`), 4x `1.55 ms` (`2.35×`); `0` gameplay frames over 10 ms at all scales.

@@ -12,20 +12,19 @@
 use crate::doom::Doom;
 use crate::g_game::{GameAction, GameState};
 use crate::sounds::MusicId;
-use crate::r_draw::fill_back_screen;
+use crate::r_draw::{fill_back_screen, redraw_view_border};
 use crate::r_main::render_player_view;
-use crate::v_video;
 
 impl Doom {
     // D_StartTitle: begin the attract sequence.
     pub fn start_title(&mut self) {
-        self.game.action = GameAction::Nothing;
+        self.game.action = GameAction::NOTHING;
         self.game.demosequence = -1;
-        self.advance_demo();
+        self.queue_advance_demo();
     }
 
     // D_AdvanceDemo: queue the next attract step.
-    pub fn advance_demo(&mut self) {
+    pub fn queue_advance_demo(&mut self) {
         self.game.advance_demo = true;
     }
 
@@ -46,13 +45,13 @@ impl Doom {
     // demo2, HELP2, demo3, then back to the title.
     pub fn do_advance_demo(&mut self) {
         let cp = self.game.console_player;
-        self.game.players[cp].state = crate::g_game::PlayerState::Live;
+        self.game.players[cp].state = crate::g_game::PlayerState::LIVE;
         self.game.advance_demo = false;
         self.game.usergame = false;
         self.game.paused = false;
-        self.game.action = GameAction::Nothing;
-        let n: i32 = if self.identity.version == crate::d_iwad::GameVersion::ExeUltimate
-            || self.identity.version == crate::d_iwad::GameVersion::ExeFinal
+        self.game.action = GameAction::NOTHING;
+        let n: i32 = if self.identity.version == crate::d_iwad::GameVersion::EXEULTIMATE
+            || self.identity.version == crate::d_iwad::GameVersion::EXEFINAL
         {
             7
         } else {
@@ -61,31 +60,31 @@ impl Doom {
         self.game.demosequence = (self.game.demosequence + 1) % n;
         match self.game.demosequence {
             0 => {
-                if self.identity.mode == crate::d_iwad::GameMode::Commercial {
+                if self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL {
                     self.game.pagetic = 35 * 11;
                 } else {
                     self.game.pagetic = 170;
                 }
-                self.game.state = GameState::DemoScreen;
+                self.game.state = GameState::DEMOSCREEN;
                 self.set_pagename("TITLEPIC");
                 // Title music (d_main.c D_AdvanceDemo).
-                self.s_start_music(MusicId::Intro);
+                self.s_start_music(MusicId::INTRO);
             }
             1 => self.defer_play_demo("demo1"),
             2 => {
                 self.game.pagetic = 200;
-                self.game.state = GameState::DemoScreen;
+                self.game.state = GameState::DEMOSCREEN;
                 self.set_pagename("CREDIT");
             }
             3 => self.defer_play_demo("demo2"),
             4 => {
-                self.game.state = GameState::DemoScreen;
-                if self.identity.mode == crate::d_iwad::GameMode::Commercial {
+                self.game.state = GameState::DEMOSCREEN;
+                if self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL {
                     self.game.pagetic = 35 * 11;
                     self.set_pagename("TITLEPIC");
                 } else {
                     self.game.pagetic = 200;
-                    if self.identity.mode == crate::d_iwad::GameMode::Retail {
+                    if self.identity.mode == crate::d_iwad::GameMode::RETAIL {
                         self.set_pagename("CREDIT");
                     } else {
                         self.set_pagename("HELP2");
@@ -102,7 +101,7 @@ impl Doom {
     pub fn page_ticker(&mut self) {
         self.game.pagetic = self.game.pagetic - 1;
         if self.game.pagetic < 0 {
-            self.advance_demo();
+            self.queue_advance_demo();
         }
     }
 
@@ -110,8 +109,8 @@ impl Doom {
     pub fn page_drawer(&mut self) {
         let name = self.game.pagename;
         if let Some(idx) = self.wad.find(&name) {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, 0, 0, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
     }
 
@@ -131,7 +130,7 @@ impl Doom {
             self.wipe_begin();
         }
         // Entering a level (the previous display was not a
-        // level — wipe_state still holds the previous
+        // level â€” wipe_state still holds the previous
         // display's state here): draw the backscreen once,
         // as C does (R_FillBackScreen when oldgamestate !=
         // GS_LEVEL). It runs BEFORE the view is rendered:
@@ -140,8 +139,8 @@ impl Doom {
         // down first and the level render (rows 0..167) draws
         // over it, leaving the backscreen in the status-bar
         // rows 168..199.
-        if self.game.state == GameState::Level
-            && self.game.wipe_state != Some(GameState::Level)
+        if self.game.state == GameState::LEVEL
+            && self.game.wipe_state != Some(GameState::LEVEL)
         {
             fill_back_screen(
                 &mut self.render,
@@ -151,7 +150,7 @@ impl Doom {
             );
         }
         match self.game.state {
-            GameState::Level => {
+            GameState::LEVEL => {
                 if self.tic != 0 {
                     self.hu_erase();
                     // C order (D_Display): AM_Drawer instead
@@ -161,6 +160,14 @@ impl Doom {
                     if self.game.automap_active {
                         self.am_drawer();
                     } else {
+                        if self.render.scaledviewwidth < self.render.screen_w {
+                            redraw_view_border(
+                                &mut self.render,
+                                &mut self.video,
+                                &self.wad,
+                                &self.rdata,
+                            );
+                        }
                         render_player_view(self);
                     }
                     // ST_Drawer: fullscreen is screenblocks
@@ -170,33 +177,44 @@ impl Doom {
                     self.hu_drawer();
                 }
             }
-            GameState::Intermission => {
+            GameState::INTERMISSION => {
                 self.wi_drawer();
             }
-            GameState::Finale => {
+            GameState::FINALE => {
                 self.f_drawer();
             }
-            GameState::DemoScreen => self.page_drawer(),
+            GameState::DEMOSCREEN => self.page_drawer(),
         }
         // Leaving a level resets the palette (C sets
         // PLAYPAL palette 0 on a state change away from
         // GS_LEVEL).
-        if self.game.state != GameState::Level && self.st.palette != 0 {
+        if self.game.state != GameState::LEVEL && self.st.palette != 0 {
             self.video.set_palette(0);
             self.st.palette = 0;
         }
         if self.game.paused {
-            // M_PAUSE at (viewwindowx +
-            // (scaledviewwidth-68)/2, viewwindowy+4); the
-            // phase-2 view is the full screen.
-            self.draw_patch_named("M_PAUSE", 126, 4);
+            // M_PAUSE at (viewwindowx + (scaledviewwidth-68)/2, viewwindowy+4)
+            // in virtual 320x200 coordinates (126, 4 when full width).
+            let s = if self.video.scale >= 1 { self.video.scale as i32 } else { 1 };
+            let vx = self.render.viewwindowx / s;
+            let vy = self.render.viewwindowy / s;
+            let vw = if self.render.scaledviewwidth > 0 {
+                self.render.scaledviewwidth / s
+            } else {
+                320
+            };
+            self.draw_patch_named("M_PAUSE", vx + (vw - 68) / 2, vy + 4);
         }
         self.menu_drawer();
         // The new state is drawn: capture it as the wipe's
-        // end screen, restore the start screen, and run
-        // the melt to completion.
+        // end screen, restore the start screen, and either
+        // step live at 35 Hz or finish synchronously.
         if wiping {
-            self.wipe_end_and_step();
+            if self.live_wipe {
+                self.wipe_end_begin();
+            } else {
+                self.wipe_end_and_step();
+            }
         }
         // Track the wipe state (the C code sets oldgamestate
         // = wipegamestate = gamestate here).

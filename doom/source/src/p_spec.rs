@@ -9,7 +9,7 @@
 //
 // Deviations from the C code (contract wins where it differs):
 // - Texture references are NAMES ([u8; 8]), not texture numbers
-//   — the renderer owns texture numbers (Phase 4); the sim only
+//   â€” the renderer owns texture numbers (Phase 4); the sim only
 //   compares names (switches, floor pics). See p_mapdata.rs.
 // - raiseToTexture (EV_DoFloor): the C code takes the minimum
 //   bottom-texture height around the sector, read from the
@@ -21,7 +21,7 @@
 //   use_again swap and update_specials counts them down
 //   and restores the original texture at zero, as in
 //   P_UpdateSpecials. (One C quirk is NOT carried over:
-//   P_StartButton I_Errors when all 16 slots are busy —
+//   P_StartButton I_Errors when all 16 slots are busy â€”
 //   the guest silently skips the new button instead of
 //   crashing the game.)
 // - Flat/texture animation (P_UpdateSpecials): the
@@ -31,7 +31,7 @@
 //   from P_Init). update_specials cycles them from
 //   leveltime each tic. The scrolling-line list is not
 //   stored either (no Level field), so update_specials
-//   rescans the lines each tic — same observable effect.
+//   rescans the lines each tic â€” same observable effect.
 // - Level timer (-TIMER): no timelimit storage exists in Game
 //   or Level, so P_SpawnSpecials skips it.
 // - EV_DoDonut overrun: the vanilla magic values are flat
@@ -53,7 +53,7 @@
 //
 // Cross-module API (p_enemy.rs call sites): the enemy code
 // calls `do_door(doom, tag, DoorType::...)` and
-// `do_floor(doom, tag, FloorType::...)` — tag-based, because
+// `do_floor(doom, tag, FloorType::...)` â€” tag-based, because
 // vanilla's A_BossDeath / A_KeenDie pass a junk line whose
 // only set field is the tag (666/667). The line-based
 // EV_DoDoor / EV_DoFloor delegate to the same tag cores.
@@ -69,7 +69,7 @@
 // "door opened" test.
 
 use crate::doom::Doom;
-use crate::fixed::{Fixed, FRACUNIT};
+use crate::fixed::{FRACUNIT};
 use crate::g_game::{GameAction, TICRATE};
 use crate::info::{CardType, MobjType};
 use crate::p_map::{change_sector, teleport_move};
@@ -87,12 +87,12 @@ pub const ML_TWOSIDED: i32 = 4;
 pub const ML_SECRET: i32 = 32;
 
 // Door / floor / ceiling / plat speeds and waits (p_spec.h).
-pub const VDOORSPEED: Fixed = FRACUNIT * 2;
+pub const VDOORSPEED: i32 = FRACUNIT * 2;
 pub const VDOORWAIT: i32 = 150;
-pub const FLOORSPEED: Fixed = FRACUNIT;
-pub const CEILSPEED: Fixed = FRACUNIT;
+pub const FLOORSPEED: i32 = FRACUNIT;
+pub const CEILSPEED: i32 = FRACUNIT;
 pub const PLATWAIT: i32 = 3;
-pub const PLATSPEED: Fixed = FRACUNIT;
+pub const PLATSPEED: i32 = FRACUNIT;
 pub const GLOWSPEED: i32 = 8;
 pub const STROBEBRIGHT: i32 = 5;
 pub const FASTDARK: i32 = 15;
@@ -106,14 +106,14 @@ pub const MAXBUTTONS: usize = 16;
 
 // Door types (vldoor_e in p_spec.h).
 pub enum DoorType {
-    Normal,
-    Close30ThenOpen,
-    Close,
-    Open,
-    RaiseIn5Mins,
-    BlazeRaise,
-    BlazeOpen,
-    BlazeClose,
+    NORMAL,
+    CLOSE30THENOPEN,
+    CLOSE,
+    OPEN,
+    RAISEIN5MINS,
+    BLAZERAISE,
+    BLAZEOPEN,
+    BLAZECLOSE,
 }
 
 impl Clone for DoorType {
@@ -134,19 +134,19 @@ impl Eq for DoorType {}
 
 // Floor types (floor_e in p_spec.h).
 pub enum FloorType {
-    LowerFloor,
-    LowerFloorToLowest,
-    TurboLower,
-    RaiseFloor,
-    RaiseFloorToNearest,
-    RaiseToTexture,
-    LowerAndChange,
-    RaiseFloor24,
-    RaiseFloor24AndChange,
-    RaiseFloorCrush,
-    RaiseFloorTurbo,
-    DonutRaise,
-    RaiseFloor512,
+    LOWERFLOOR,
+    LOWERFLOORTOLOWEST,
+    TURBOLOWER,
+    RAISEFLOOR,
+    RAISEFLOORTONEAREST,
+    RAISETOTEXTURE,
+    LOWERANDCHANGE,
+    RAISEFLOOR24,
+    RAISEFLOOR24ANDCHANGE,
+    RAISEFLOORCRUSH,
+    RAISEFLOORTURBO,
+    DONUTRAISE,
+    RAISEFLOOR512,
 }
 
 impl Clone for FloorType {
@@ -167,8 +167,8 @@ impl Eq for FloorType {}
 
 // Stair types (stair_e in p_spec.h).
 pub enum StairType {
-    Build8,
-    Turbo16,
+    BUILD8,
+    TURBO16,
 }
 
 impl Clone for StairType {
@@ -189,12 +189,12 @@ impl Eq for StairType {}
 
 // Ceiling types (ceiling_e in p_spec.h).
 pub enum CeilingType {
-    LowerToFloor,
-    RaiseToHighest,
-    LowerAndCrush,
-    CrushAndRaise,
-    FastCrushAndRaise,
-    SilentCrushAndRaise,
+    LOWERTOFLOOR,
+    RAISETOHIGHEST,
+    LOWERANDCRUSH,
+    CRUSHANDRAISE,
+    FASTCRUSHANDRAISE,
+    SILENTCRUSHANDRAISE,
 }
 
 impl Clone for CeilingType {
@@ -215,10 +215,10 @@ impl Eq for CeilingType {}
 
 // Plat status (plat_e in p_spec.h).
 pub enum PlatStatus {
-    Up,
-    Down,
-    Waiting,
-    InStasis,
+    UP,
+    DOWN,
+    WAITING,
+    INSTASIS,
 }
 
 impl Clone for PlatStatus {
@@ -239,11 +239,11 @@ impl Eq for PlatStatus {}
 
 // Plat types (plattype_e in p_spec.h).
 pub enum PlatType {
-    PerpetualRaise,
-    DownWaitUpStay,
-    RaiseAndChange,
-    RaiseToNearestAndChange,
-    BlazeDwus,
+    PERPETUALRAISE,
+    DOWNWAITUPSTAY,
+    RAISEANDCHANGE,
+    RAISETONEARESTANDCHANGE,
+    BLAZEDWUS,
 }
 
 impl Clone for PlatType {
@@ -264,9 +264,9 @@ impl Eq for PlatType {}
 
 // T_MovePlane result (result_e in p_spec.h).
 pub enum MoveResult {
-    Ok,
-    Crushed,
-    PastDest,
+    OK,
+    CRUSHED,
+    PASTDEST,
 }
 
 impl Clone for MoveResult {
@@ -289,8 +289,8 @@ impl Eq for MoveResult {}
 pub struct Door {
     pub kind: DoorType,
     pub sector: usize,
-    pub topheight: Fixed,
-    pub speed: Fixed,
+    pub topheight: i32,
+    pub speed: i32,
     // 1 = up, 0 = waiting at top, -1 = down, 2 = initial wait.
     pub direction: i32,
     // Tics to wait at the top.
@@ -303,7 +303,7 @@ pub struct Door {
 impl Door {
     pub fn new() -> Door {
         Door {
-            kind: DoorType::Normal,
+            kind: DoorType::NORMAL,
             sector: 0,
             topheight: 0,
             speed: VDOORSPEED,
@@ -331,14 +331,14 @@ pub struct Floor {
     pub direction: i32,
     pub newspecial: i32,
     pub texture: [u8; 8],
-    pub floordestheight: Fixed,
-    pub speed: Fixed,
+    pub floordestheight: i32,
+    pub speed: i32,
 }
 
 impl Floor {
     pub fn new() -> Floor {
         Floor {
-            kind: FloorType::LowerFloor,
+            kind: FloorType::LOWERFLOOR,
             crush: false,
             sector: 0,
             direction: 0,
@@ -362,9 +362,9 @@ impl Copy for Floor {}
 pub struct Ceiling {
     pub kind: CeilingType,
     pub sector: usize,
-    pub bottomheight: Fixed,
-    pub topheight: Fixed,
-    pub speed: Fixed,
+    pub bottomheight: i32,
+    pub topheight: i32,
+    pub speed: i32,
     pub crush: bool,
     // 1 = up, 0 = waiting (in stasis), -1 = down.
     pub direction: i32,
@@ -376,7 +376,7 @@ pub struct Ceiling {
 impl Ceiling {
     pub fn new() -> Ceiling {
         Ceiling {
-            kind: CeilingType::LowerToFloor,
+            kind: CeilingType::LOWERTOFLOOR,
             sector: 0,
             bottomheight: 0,
             topheight: 0,
@@ -400,9 +400,9 @@ impl Copy for Ceiling {}
 // Elevator platform (plat_t in p_spec.h, minus the thinker).
 pub struct Plat {
     pub sector: usize,
-    pub speed: Fixed,
-    pub low: Fixed,
-    pub high: Fixed,
+    pub speed: i32,
+    pub low: i32,
+    pub high: i32,
     pub wait: i32,
     pub count: i32,
     pub status: PlatStatus,
@@ -421,11 +421,11 @@ impl Plat {
             high: 0,
             wait: 0,
             count: 0,
-            status: PlatStatus::Up,
-            oldstatus: PlatStatus::Up,
+            status: PlatStatus::UP,
+            oldstatus: PlatStatus::UP,
             crush: false,
             tag: 0,
-            kind: PlatType::PerpetualRaise,
+            kind: PlatType::PERPETUALRAISE,
         }
     }
 }
@@ -596,7 +596,7 @@ fn side_sector(level: &Level, sector_idx: usize, line_pos: usize, side: i32) -> 
 }
 
 // P_FindLowestFloorSurrounding (p_spec.c).
-fn find_lowest_floor_surrounding(level: &Level, sector_idx: usize) -> Fixed {
+fn find_lowest_floor_surrounding(level: &Level, sector_idx: usize) -> i32 {
     let mut floor = level.sectors[sector_idx].floorheight;
     let lines = level.sectors[sector_idx].lines.clone();
     let mut i: usize = 0;
@@ -613,7 +613,7 @@ fn find_lowest_floor_surrounding(level: &Level, sector_idx: usize) -> Fixed {
 }
 
 // P_FindHighestFloorSurrounding (p_spec.c).
-fn find_highest_floor_surrounding(level: &Level, sector_idx: usize) -> Fixed {
+fn find_highest_floor_surrounding(level: &Level, sector_idx: usize) -> i32 {
     let mut floor = -500 * FRACUNIT;
     let lines = level.sectors[sector_idx].lines.clone();
     let mut i: usize = 0;
@@ -632,8 +632,8 @@ fn find_highest_floor_surrounding(level: &Level, sector_idx: usize) -> Fixed {
 // P_FindNextHighestFloor (p_spec.c): the lowest surrounding
 // floor height above `currentheight`, or `currentheight` when
 // there is none. (No 22-sector crash emulation; see header.)
-fn find_next_highest_floor(level: &Level, sector_idx: usize, currentheight: Fixed) -> Fixed {
-    let mut heights: Vec<Fixed> = Vec::new();
+fn find_next_highest_floor(level: &Level, sector_idx: usize, currentheight: i32) -> i32 {
+    let mut heights: Vec<i32> = Vec::new();
     let lines = level.sectors[sector_idx].lines.clone();
     let mut i: usize = 0;
     while i < lines.len() {
@@ -660,8 +660,8 @@ fn find_next_highest_floor(level: &Level, sector_idx: usize, currentheight: Fixe
 }
 
 // P_FindLowestCeilingSurrounding (p_spec.c).
-fn find_lowest_ceiling_surrounding(level: &Level, sector_idx: usize) -> Fixed {
-    let mut height = Fixed::MAX;
+fn find_lowest_ceiling_surrounding(level: &Level, sector_idx: usize) -> i32 {
+    let mut height = i32::MAX;
     let lines = level.sectors[sector_idx].lines.clone();
     let mut i: usize = 0;
     while i < lines.len() {
@@ -677,8 +677,8 @@ fn find_lowest_ceiling_surrounding(level: &Level, sector_idx: usize) -> Fixed {
 }
 
 // P_FindHighestCeilingSurrounding (p_spec.c).
-fn find_highest_ceiling_surrounding(level: &Level, sector_idx: usize) -> Fixed {
-    let mut height: Fixed = 0;
+fn find_highest_ceiling_surrounding(level: &Level, sector_idx: usize) -> i32 {
+    let mut height: i32 = 0;
     let lines = level.sectors[sector_idx].lines.clone();
     let mut i: usize = 0;
     while i < lines.len() {
@@ -739,8 +739,8 @@ fn find_min_surrounding_light(level: &Level, sector_idx: usize, max: i32) -> i32
 fn move_plane(
     doom: &mut Doom,
     sector_idx: usize,
-    speed: Fixed,
-    dest: Fixed,
+    speed: i32,
+    dest: i32,
     crush: bool,
     floor_or_ceiling: i32,
     direction: i32,
@@ -757,7 +757,7 @@ fn move_plane(
                     doom.level.sectors[sector_idx].floorheight = lastpos;
                     change_sector(doom, sector_idx, crush);
                 }
-                return MoveResult::PastDest;
+                return MoveResult::PASTDEST;
             } else {
                 let lastpos = doom.level.sectors[sector_idx].floorheight;
                 doom.level.sectors[sector_idx].floorheight =
@@ -766,7 +766,7 @@ fn move_plane(
                 if flag {
                     doom.level.sectors[sector_idx].floorheight = lastpos;
                     change_sector(doom, sector_idx, crush);
-                    return MoveResult::Crushed;
+                    return MoveResult::CRUSHED;
                 }
             }
         } else if direction == 1 {
@@ -779,7 +779,7 @@ fn move_plane(
                     doom.level.sectors[sector_idx].floorheight = lastpos;
                     change_sector(doom, sector_idx, crush);
                 }
-                return MoveResult::PastDest;
+                return MoveResult::PASTDEST;
             } else {
                 let lastpos = doom.level.sectors[sector_idx].floorheight;
                 doom.level.sectors[sector_idx].floorheight =
@@ -787,11 +787,11 @@ fn move_plane(
                 let flag = change_sector(doom, sector_idx, crush);
                 if flag {
                     if crush {
-                        return MoveResult::Crushed;
+                        return MoveResult::CRUSHED;
                     }
                     doom.level.sectors[sector_idx].floorheight = lastpos;
                     change_sector(doom, sector_idx, crush);
-                    return MoveResult::Crushed;
+                    return MoveResult::CRUSHED;
                 }
             }
         }
@@ -807,7 +807,7 @@ fn move_plane(
                     doom.level.sectors[sector_idx].ceilingheight = lastpos;
                     change_sector(doom, sector_idx, crush);
                 }
-                return MoveResult::PastDest;
+                return MoveResult::PASTDEST;
             } else {
                 let lastpos = doom.level.sectors[sector_idx].ceilingheight;
                 doom.level.sectors[sector_idx].ceilingheight =
@@ -815,11 +815,11 @@ fn move_plane(
                 let flag = change_sector(doom, sector_idx, crush);
                 if flag {
                     if crush {
-                        return MoveResult::Crushed;
+                        return MoveResult::CRUSHED;
                     }
                     doom.level.sectors[sector_idx].ceilingheight = lastpos;
                     change_sector(doom, sector_idx, crush);
-                    return MoveResult::Crushed;
+                    return MoveResult::CRUSHED;
                 }
             }
         } else if direction == 1 {
@@ -832,7 +832,7 @@ fn move_plane(
                     doom.level.sectors[sector_idx].ceilingheight = lastpos;
                     change_sector(doom, sector_idx, crush);
                 }
-                return MoveResult::PastDest;
+                return MoveResult::PASTDEST;
             } else {
                 doom.level.sectors[sector_idx].ceilingheight =
                     doom.level.sectors[sector_idx].ceilingheight.wrapping_add(speed);
@@ -840,7 +840,7 @@ fn move_plane(
             }
         }
     }
-    MoveResult::Ok
+    MoveResult::OK
 }
 
 // Whether a player holds either of a key card / skull pair.
@@ -859,8 +859,8 @@ fn spawn_door(
     doom: &mut Doom,
     sector_idx: usize,
     kind: DoorType,
-    topheight: Fixed,
-    speed: Fixed,
+    topheight: i32,
+    speed: i32,
     direction: i32,
 ) -> usize {
     let mut door = Door::new();
@@ -879,7 +879,7 @@ fn spawn_door_close_in30(doom: &mut Doom, sector_idx: usize) -> usize {
     let mut door = Door::new();
     door.sector = sector_idx;
     door.direction = 0;
-    door.kind = DoorType::Normal;
+    door.kind = DoorType::NORMAL;
     door.speed = VDOORSPEED;
     door.topcountdown = 30 * TICRATE;
     doom.level.sectors[sector_idx].special = 0;
@@ -895,7 +895,7 @@ fn spawn_door_raise_in5_mins(doom: &mut Doom, sector_idx: usize) -> usize {
     let mut door = Door::new();
     door.sector = sector_idx;
     door.direction = 2;
-    door.kind = DoorType::RaiseIn5Mins;
+    door.kind = DoorType::RAISEIN5MINS;
     door.speed = VDOORSPEED;
     door.topheight = topheight;
     door.topwait = VDOORWAIT;
@@ -912,8 +912,8 @@ fn spawn_floor(
     kind: FloorType,
     crush: bool,
     direction: i32,
-    floordestheight: Fixed,
-    speed: Fixed,
+    floordestheight: i32,
+    speed: i32,
     texture: [u8; 8],
     newspecial: i32,
 ) -> usize {
@@ -935,9 +935,9 @@ fn spawn_ceiling(
     doom: &mut Doom,
     sector_idx: usize,
     kind: CeilingType,
-    bottomheight: Fixed,
-    topheight: Fixed,
-    speed: Fixed,
+    bottomheight: i32,
+    topheight: i32,
+    speed: i32,
     crush: bool,
     direction: i32,
     tag: i32,
@@ -960,9 +960,9 @@ fn spawn_plat(
     doom: &mut Doom,
     sector_idx: usize,
     kind: PlatType,
-    speed: Fixed,
-    low: Fixed,
-    high: Fixed,
+    speed: i32,
+    low: i32,
+    high: i32,
     wait: i32,
     status: PlatStatus,
     crush: bool,
@@ -1075,22 +1075,22 @@ pub fn do_door(doom: &mut Doom, tag: i32, kind: DoorType) -> bool {
             let mut speed = VDOORSPEED;
             let mut top = topheight;
             match kind {
-                DoorType::BlazeClose => {
+                DoorType::BLAZECLOSE => {
                     direction = -1;
                     speed = VDOORSPEED * 4;
                 }
-                DoorType::Close => {
+                DoorType::CLOSE => {
                     direction = -1;
                 }
-                DoorType::Close30ThenOpen => {
+                DoorType::CLOSE30THENOPEN => {
                     top = doom.level.sectors[sec].ceilingheight;
                     direction = -1;
                 }
-                DoorType::BlazeRaise | DoorType::BlazeOpen => {
+                DoorType::BLAZERAISE | DoorType::BLAZEOPEN => {
                     direction = 1;
                     speed = VDOORSPEED * 4;
                 }
-                DoorType::Normal | DoorType::Open | DoorType::RaiseIn5Mins => {
+                DoorType::NORMAL | DoorType::OPEN | DoorType::RAISEIN5MINS => {
                     direction = 1;
                 }
             }
@@ -1099,23 +1099,23 @@ pub fn do_door(doom: &mut Doom, tag: i32, kind: DoorType) -> bool {
             // with dorcls / doropn; opening sounds only play
             // when the top is not already the ceiling.
             let spawn_sound = match kind {
-                DoorType::BlazeClose => Some(SfxId::Bdcls),
-                DoorType::Close | DoorType::Close30ThenOpen => Some(SfxId::Dorcls),
-                DoorType::BlazeRaise | DoorType::BlazeOpen => {
+                DoorType::BLAZECLOSE => Some(SfxId::BDCLS),
+                DoorType::CLOSE | DoorType::CLOSE30THENOPEN => Some(SfxId::DORCLS),
+                DoorType::BLAZERAISE | DoorType::BLAZEOPEN => {
                     if top != doom.level.sectors[sec].ceilingheight {
-                        Some(SfxId::Bdopn)
+                        Some(SfxId::BDOPN)
                     } else {
                         None
                     }
                 }
-                DoorType::Normal | DoorType::Open => {
+                DoorType::NORMAL | DoorType::OPEN => {
                     if top != doom.level.sectors[sec].ceilingheight {
-                        Some(SfxId::Doropn)
+                        Some(SfxId::DOROPN)
                     } else {
                         None
                     }
                 }
-                DoorType::RaiseIn5Mins => None,
+                DoorType::RAISEIN5MINS => None,
             };
             if let Some(sfx) = spawn_sound {
                 doom.s_start_sound_sector(sec, sfx);
@@ -1136,23 +1136,23 @@ fn ev_do_locked_door(doom: &mut Doom, line_idx: usize, kind: DoorType, thing_idx
     let special = doom.level.lines[line_idx].special;
     match special {
         99 | 133 => {
-            if !player_has_card(doom, player_idx, CardType::BlueCard, CardType::BlueSkull) {
+            if !player_has_card(doom, player_idx, CardType::BLUECARD, CardType::BLUESKULL) {
                 doom.set_player_message(player_idx, "You need a blue key to activate this object");
-                doom.s_start_sound(None, SfxId::Oof);
+                doom.s_start_sound(None, SfxId::OOF);
                 return false;
             }
         }
         134 | 135 => {
-            if !player_has_card(doom, player_idx, CardType::RedCard, CardType::RedSkull) {
+            if !player_has_card(doom, player_idx, CardType::REDCARD, CardType::REDSKULL) {
                 doom.set_player_message(player_idx, "You need a red key to activate this object");
-                doom.s_start_sound(None, SfxId::Oof);
+                doom.s_start_sound(None, SfxId::OOF);
                 return false;
             }
         }
         136 | 137 => {
-            if !player_has_card(doom, player_idx, CardType::YellowCard, CardType::YellowSkull) {
+            if !player_has_card(doom, player_idx, CardType::YELLOWCARD, CardType::YELLOWSKULL) {
                 doom.set_player_message(player_idx, "You need a yellow key to activate this object");
-                doom.s_start_sound(None, SfxId::Oof);
+                doom.s_start_sound(None, SfxId::OOF);
                 return false;
             }
         }
@@ -1178,9 +1178,9 @@ fn ev_vertical_door(doom: &mut Doom, line_idx: usize, thing_idx: usize) {
             match player_idx {
                 None => return,
                 Some(p) => {
-                    if !player_has_card(doom, p, CardType::BlueCard, CardType::BlueSkull) {
+                    if !player_has_card(doom, p, CardType::BLUECARD, CardType::BLUESKULL) {
                         doom.set_player_message(p, "You need a blue key to open this door");
-                        doom.s_start_sound(None, SfxId::Oof);
+                        doom.s_start_sound(None, SfxId::OOF);
                         return;
                     }
                 }
@@ -1190,9 +1190,9 @@ fn ev_vertical_door(doom: &mut Doom, line_idx: usize, thing_idx: usize) {
             match player_idx {
                 None => return,
                 Some(p) => {
-                    if !player_has_card(doom, p, CardType::YellowCard, CardType::YellowSkull) {
+                    if !player_has_card(doom, p, CardType::YELLOWCARD, CardType::YELLOWSKULL) {
                         doom.set_player_message(p, "You need a yellow key to open this door");
-                        doom.s_start_sound(None, SfxId::Oof);
+                        doom.s_start_sound(None, SfxId::OOF);
                         return;
                     }
                 }
@@ -1202,9 +1202,9 @@ fn ev_vertical_door(doom: &mut Doom, line_idx: usize, thing_idx: usize) {
             match player_idx {
                 None => return,
                 Some(p) => {
-                    if !player_has_card(doom, p, CardType::RedCard, CardType::RedSkull) {
+                    if !player_has_card(doom, p, CardType::REDCARD, CardType::REDSKULL) {
                         doom.set_player_message(p, "You need a red key to open this door");
-                        doom.s_start_sound(None, SfxId::Oof);
+                        doom.s_start_sound(None, SfxId::OOF);
                         return;
                     }
                 }
@@ -1273,29 +1273,29 @@ fn ev_vertical_door(doom: &mut Doom, line_idx: usize, thing_idx: usize) {
     // For proper sound (p_doors.c EV_VerticalDoor): blazing
     // doors play bdopn, everything else doropn.
     let vdoor_sound = match special {
-        117 | 118 => SfxId::Bdopn,
-        _ => SfxId::Doropn,
+        117 | 118 => SfxId::BDOPN,
+        _ => SfxId::DOROPN,
     };
     doom.s_start_sound_sector(sec, vdoor_sound);
 
     // New door thinker.
-    let mut kind = DoorType::Normal;
+    let mut kind = DoorType::NORMAL;
     let mut speed = VDOORSPEED;
     let mut clear_special = false;
     match special {
         1 | 26 | 27 | 28 => {
-            kind = DoorType::Normal;
+            kind = DoorType::NORMAL;
         }
         31 | 32 | 33 | 34 => {
-            kind = DoorType::Open;
+            kind = DoorType::OPEN;
             clear_special = true;
         }
         117 => {
-            kind = DoorType::BlazeRaise;
+            kind = DoorType::BLAZERAISE;
             speed = VDOORSPEED * 4;
         }
         118 => {
-            kind = DoorType::BlazeOpen;
+            kind = DoorType::BLAZEOPEN;
             clear_special = true;
             speed = VDOORSPEED * 4;
         }
@@ -1343,19 +1343,19 @@ fn ev_do_floor_tag(
             let mut crush = false;
             let direction: i32;
             let mut speed = FLOORSPEED;
-            let mut dest: Fixed;
+            let mut dest: i32;
             let mut texture: [u8; 8] = [0u8; 8];
             let mut newspecial: i32 = 0;
             match floortype {
-                FloorType::LowerFloor => {
+                FloorType::LOWERFLOOR => {
                     direction = -1;
                     dest = find_highest_floor_surrounding(&doom.level, sec);
                 }
-                FloorType::LowerFloorToLowest => {
+                FloorType::LOWERFLOORTOLOWEST => {
                     direction = -1;
                     dest = find_lowest_floor_surrounding(&doom.level, sec);
                 }
-                FloorType::TurboLower => {
+                FloorType::TURBOLOWER => {
                     direction = -1;
                     speed = FLOORSPEED * 4;
                     dest = find_highest_floor_surrounding(&doom.level, sec);
@@ -1363,7 +1363,7 @@ fn ev_do_floor_tag(
                         dest += 8 * FRACUNIT;
                     }
                 }
-                FloorType::RaiseFloorCrush => {
+                FloorType::RAISEFLOORCRUSH => {
                     crush = true;
                     direction = 1;
                     dest = find_lowest_ceiling_surrounding(&doom.level, sec);
@@ -1372,31 +1372,31 @@ fn ev_do_floor_tag(
                     }
                     dest -= 8 * FRACUNIT;
                 }
-                FloorType::RaiseFloor => {
+                FloorType::RAISEFLOOR => {
                     direction = 1;
                     dest = find_lowest_ceiling_surrounding(&doom.level, sec);
                     if dest > ceilingheight {
                         dest = ceilingheight;
                     }
                 }
-                FloorType::RaiseFloorTurbo => {
+                FloorType::RAISEFLOORTURBO => {
                     direction = 1;
                     speed = FLOORSPEED * 4;
                     dest = find_next_highest_floor(&doom.level, sec, floorheight);
                 }
-                FloorType::RaiseFloorToNearest => {
+                FloorType::RAISEFLOORTONEAREST => {
                     direction = 1;
                     dest = find_next_highest_floor(&doom.level, sec, floorheight);
                 }
-                FloorType::RaiseFloor24 => {
+                FloorType::RAISEFLOOR24 => {
                     direction = 1;
                     dest = floorheight + 24 * FRACUNIT;
                 }
-                FloorType::RaiseFloor512 => {
+                FloorType::RAISEFLOOR512 => {
                     direction = 1;
                     dest = floorheight + 512 * FRACUNIT;
                 }
-                FloorType::RaiseFloor24AndChange => {
+                FloorType::RAISEFLOOR24ANDCHANGE => {
                     direction = 1;
                     dest = floorheight + 24 * FRACUNIT;
                     if let Some(frontsector) = frontsector {
@@ -1406,7 +1406,7 @@ fn ev_do_floor_tag(
                             doom.level.sectors[frontsector].special;
                     }
                 }
-                FloorType::RaiseToTexture => {
+                FloorType::RAISETOTEXTURE => {
                     // p_floor.c EV_DoFloor: the destination is
                     // the floor height plus the smallest bottom
                     // texture height on any two-sided line of
@@ -1415,10 +1415,10 @@ fn ev_do_floor_tag(
                     // owns the texture table); bottomtexture_num
                     // -1 means no texture, 0 is a real texture.
                     // With no such texture minsize stays
-                    // Fixed::MAX and the sum wraps, as the C
+                    // i32::MAX and the sum wraps, as the C
                     // INT_MAX sum does in practice.
                     direction = 1;
-                    let mut minsize: Fixed = Fixed::MAX;
+                    let mut minsize: i32 = i32::MAX;
                     let lines = doom.level.sectors[sec].lines.clone();
                     let mut i: usize = 0;
                     while i < lines.len() {
@@ -1445,7 +1445,7 @@ fn ev_do_floor_tag(
                     }
                     dest = floorheight.wrapping_add(minsize);
                 }
-                FloorType::LowerAndChange => {
+                FloorType::LOWERANDCHANGE => {
                     direction = -1;
                     dest = find_lowest_floor_surrounding(&doom.level, sec);
                     texture = doom.level.sectors[sec].floorpic;
@@ -1470,7 +1470,7 @@ fn ev_do_floor_tag(
                         i = i + 1;
                     }
                 }
-                FloorType::DonutRaise => {
+                FloorType::DONUTRAISE => {
                     direction = 1;
                     dest = floorheight;
                 }
@@ -1490,14 +1490,14 @@ fn ev_build_stairs(doom: &mut Doom, line_idx: usize, stairtype: StairType) -> bo
         let mut sec = secnum as usize;
         if doom.level.sectors[sec].specialdata.is_none() {
             rtn = true;
-            let speed: Fixed;
-            let stairsize: Fixed;
+            let speed: i32;
+            let stairsize: i32;
             match stairtype {
-                StairType::Build8 => {
+                StairType::BUILD8 => {
                     speed = FLOORSPEED / 4;
                     stairsize = 8 * FRACUNIT;
                 }
-                StairType::Turbo16 => {
+                StairType::TURBO16 => {
                     speed = FLOORSPEED * 4;
                     stairsize = 16 * FRACUNIT;
                 }
@@ -1506,7 +1506,7 @@ fn ev_build_stairs(doom: &mut Doom, line_idx: usize, stairtype: StairType) -> bo
             spawn_floor(
                 doom,
                 sec,
-                FloorType::LowerFloor,
+                FloorType::LOWERFLOOR,
                 false,
                 1,
                 height,
@@ -1550,7 +1550,7 @@ fn ev_build_stairs(doom: &mut Doom, line_idx: usize, stairtype: StairType) -> bo
                     spawn_floor(
                         doom,
                         sec,
-                        FloorType::LowerFloor,
+                        FloorType::LOWERFLOOR,
                         false,
                         1,
                         height,
@@ -1588,7 +1588,7 @@ fn ev_do_donut(doom: &mut Doom, line_idx: usize) -> bool {
                             i = i + 1;
                             continue;
                         }
-                        let mut s3_floorheight: Fixed = 0;
+                        let mut s3_floorheight: i32 = 0;
                         let mut s3_floorpic: [u8; 8] = [0u8; 8];
                         if let Some(s3) = back {
                             s3_floorheight = doom.level.sectors[s3].floorheight;
@@ -1598,7 +1598,7 @@ fn ev_do_donut(doom: &mut Doom, line_idx: usize) -> bool {
                         spawn_floor(
                             doom,
                             s2,
-                            FloorType::DonutRaise,
+                            FloorType::DONUTRAISE,
                             false,
                             1,
                             s3_floorheight,
@@ -1610,7 +1610,7 @@ fn ev_do_donut(doom: &mut Doom, line_idx: usize) -> bool {
                         spawn_floor(
                             doom,
                             s1,
-                            FloorType::LowerFloor,
+                            FloorType::LOWERFLOOR,
                             false,
                             -1,
                             s3_floorheight,
@@ -1670,9 +1670,9 @@ fn ev_ceiling_crush_stop(doom: &mut Doom, line_idx: usize) -> bool {
 fn ev_do_ceiling(doom: &mut Doom, line_idx: usize, kind: CeilingType) -> bool {
     let mut rtn = false;
     match kind {
-        CeilingType::FastCrushAndRaise
-        | CeilingType::SilentCrushAndRaise
-        | CeilingType::CrushAndRaise => {
+        CeilingType::FASTCRUSHANDRAISE
+        | CeilingType::SILENTCRUSHANDRAISE
+        | CeilingType::CRUSHANDRAISE => {
             activate_in_stasis_ceiling(doom, line_idx);
         }
         _ => {}
@@ -1685,36 +1685,36 @@ fn ev_do_ceiling(doom: &mut Doom, line_idx: usize, kind: CeilingType) -> bool {
             let floorheight = doom.level.sectors[sec].floorheight;
             let ceilingheight = doom.level.sectors[sec].ceilingheight;
             let mut crush = false;
-            let mut bottomheight: Fixed = 0;
-            let mut topheight: Fixed = 0;
+            let mut bottomheight: i32 = 0;
+            let mut topheight: i32 = 0;
             let direction: i32;
-            let speed: Fixed;
+            let speed: i32;
             match kind {
-                CeilingType::FastCrushAndRaise => {
+                CeilingType::FASTCRUSHANDRAISE => {
                     crush = true;
                     topheight = ceilingheight;
                     bottomheight = floorheight + 8 * FRACUNIT;
                     direction = -1;
                     speed = CEILSPEED * 2;
                 }
-                CeilingType::SilentCrushAndRaise | CeilingType::CrushAndRaise => {
+                CeilingType::SILENTCRUSHANDRAISE | CeilingType::CRUSHANDRAISE => {
                     crush = true;
                     topheight = ceilingheight;
                     bottomheight = floorheight + 8 * FRACUNIT;
                     direction = -1;
                     speed = CEILSPEED;
                 }
-                CeilingType::LowerAndCrush => {
+                CeilingType::LOWERANDCRUSH => {
                     bottomheight = floorheight + 8 * FRACUNIT;
                     direction = -1;
                     speed = CEILSPEED;
                 }
-                CeilingType::LowerToFloor => {
+                CeilingType::LOWERTOFLOOR => {
                     bottomheight = floorheight;
                     direction = -1;
                     speed = CEILSPEED;
                 }
-                CeilingType::RaiseToHighest => {
+                CeilingType::RAISETOHIGHEST => {
                     topheight = find_highest_ceiling_surrounding(&doom.level, sec);
                     direction = 1;
                     speed = CEILSPEED;
@@ -1734,7 +1734,7 @@ fn activate_in_stasis(doom: &mut Doom, tag: i32) {
     while i < doom.level.thinkers.len() {
         match doom.level.thinkers[i] {
             Thinker::Plat(ref mut p) => {
-                if p.tag == tag && p.status == PlatStatus::InStasis {
+                if p.tag == tag && p.status == PlatStatus::INSTASIS {
                     p.status = p.oldstatus;
                 }
             }
@@ -1751,9 +1751,9 @@ fn ev_stop_plat(doom: &mut Doom, line_idx: usize) {
     while i < doom.level.thinkers.len() {
         match doom.level.thinkers[i] {
             Thinker::Plat(ref mut p) => {
-                if p.tag == tag && p.status != PlatStatus::InStasis {
+                if p.tag == tag && p.status != PlatStatus::INSTASIS {
                     p.oldstatus = p.status;
-                    p.status = PlatStatus::InStasis;
+                    p.status = PlatStatus::INSTASIS;
                 }
             }
             _ => {}
@@ -1767,7 +1767,7 @@ fn ev_stop_plat(doom: &mut Doom, line_idx: usize) {
 fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> bool {
     let mut rtn = false;
     match kind {
-        PlatType::PerpetualRaise => {
+        PlatType::PERPETUALRAISE => {
             let tag = doom.level.lines[line_idx].tag;
             activate_in_stasis(doom, tag);
         }
@@ -1779,13 +1779,13 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
         if doom.level.sectors[sec].specialdata.is_none() {
             rtn = true;
             let floorheight = doom.level.sectors[sec].floorheight;
-            let speed: Fixed;
-            let mut low: Fixed = 0;
-            let mut high: Fixed;
+            let speed: i32;
+            let mut low: i32 = 0;
+            let mut high: i32;
             let wait: i32;
             let status: PlatStatus;
             match kind {
-                PlatType::RaiseToNearestAndChange => {
+                PlatType::RAISETONEARESTANDCHANGE => {
                     speed = PLATSPEED / 2;
                     let sidenum0 = doom.level.lines[line_idx].sidenum[0];
                     if sidenum0 >= 0 {
@@ -1795,11 +1795,11 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
                     }
                     high = find_next_highest_floor(&doom.level, sec, floorheight);
                     wait = 0;
-                    status = PlatStatus::Up;
+                    status = PlatStatus::UP;
                     doom.level.sectors[sec].special = 0;
-                    doom.s_start_sound_sector(sec, SfxId::Stnmov);
+                    doom.s_start_sound_sector(sec, SfxId::STNMOV);
                 }
-                PlatType::RaiseAndChange => {
+                PlatType::RAISEANDCHANGE => {
                     speed = PLATSPEED / 2;
                     let sidenum0 = doom.level.lines[line_idx].sidenum[0];
                     if sidenum0 >= 0 {
@@ -1809,10 +1809,10 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
                     }
                     high = floorheight + amount * FRACUNIT;
                     wait = 0;
-                    status = PlatStatus::Up;
-                    doom.s_start_sound_sector(sec, SfxId::Stnmov);
+                    status = PlatStatus::UP;
+                    doom.s_start_sound_sector(sec, SfxId::STNMOV);
                 }
-                PlatType::DownWaitUpStay => {
+                PlatType::DOWNWAITUPSTAY => {
                     speed = PLATSPEED * 4;
                     low = find_lowest_floor_surrounding(&doom.level, sec);
                     if low > floorheight {
@@ -1820,10 +1820,10 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
                     }
                     high = floorheight;
                     wait = TICRATE * PLATWAIT;
-                    status = PlatStatus::Down;
-                    doom.s_start_sound_sector(sec, SfxId::Pstart);
+                    status = PlatStatus::DOWN;
+                    doom.s_start_sound_sector(sec, SfxId::PSTART);
                 }
-                PlatType::BlazeDwus => {
+                PlatType::BLAZEDWUS => {
                     speed = PLATSPEED * 8;
                     low = find_lowest_floor_surrounding(&doom.level, sec);
                     if low > floorheight {
@@ -1831,10 +1831,10 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
                     }
                     high = floorheight;
                     wait = TICRATE * PLATWAIT;
-                    status = PlatStatus::Down;
-                    doom.s_start_sound_sector(sec, SfxId::Pstart);
+                    status = PlatStatus::DOWN;
+                    doom.s_start_sound_sector(sec, SfxId::PSTART);
                 }
-                PlatType::PerpetualRaise => {
+                PlatType::PERPETUALRAISE => {
                     speed = PLATSPEED;
                     low = find_lowest_floor_surrounding(&doom.level, sec);
                     if low > floorheight {
@@ -1846,11 +1846,11 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
                     }
                     wait = TICRATE * PLATWAIT;
                     if doom.random.next_p() & 1 == 0 {
-                        status = PlatStatus::Up;
+                        status = PlatStatus::UP;
                     } else {
-                        status = PlatStatus::Down;
+                        status = PlatStatus::DOWN;
                     }
-                    doom.s_start_sound_sector(sec, SfxId::Pstart);
+                    doom.s_start_sound_sector(sec, SfxId::PSTART);
                 }
             }
             let tag = doom.level.lines[line_idx].tag;
@@ -1945,7 +1945,7 @@ fn ev_teleport(doom: &mut Doom, line_idx: usize, side: i32, thing_idx: usize) ->
             while t < doom.level.thinkers.len() {
                 if let Thinker::Mobj(midx) = &doom.level.thinkers[t] {
                     let midx = *midx;
-                    if doom.level.mobjs[midx].mobj_type == MobjType::Teleportman {
+                    if doom.level.mobjs[midx].mobj_type == MobjType::TELEPORTMAN {
                         let sub = doom.level.mobjs[midx].subsector;
                         if sub < doom.level.subsectors.len()
                             && doom.level.subsectors[sub].sector == i
@@ -1974,17 +1974,17 @@ fn ev_teleport(doom: &mut Doom, line_idx: usize, side: i32, thing_idx: usize) ->
                         + doom.game.players[p].viewheight;
                 }
                 // Spawn teleport fog at source and destination.
-                let fog = spawn_mobj(doom, oldx, oldy, oldz, MobjType::Tfog);
-                doom.s_start_sound(Some(fog), SfxId::Telept);
+                let fog = spawn_mobj(doom, oldx, oldy, oldz, MobjType::TFOG);
+                doom.s_start_sound(Some(fog), SfxId::TELEPT);
                 let destz = doom.level.mobjs[thing_idx].z;
                 let fog2 = spawn_mobj(
                     doom,
                     mx + 20 * fine_cosine(mangle),
                     my + 20 * fine_sine(mangle),
                     destz,
-                    MobjType::Tfog,
+                    MobjType::TFOG,
                 );
-                doom.s_start_sound(Some(fog2), SfxId::Telept);
+                doom.s_start_sound(Some(fog2), SfxId::TELEPT);
                 // Don't move for a bit.
                 if player_idx.is_some() {
                     doom.level.mobjs[thing_idx].reactiontime = 18;
@@ -2073,7 +2073,7 @@ pub fn spawn_specials(doom: &mut Doom) {
 
 // P_UpdateSpecials (p_spec.c): animate flats and
 // textures globally, then the scrolling line specials,
-// then the button timers (no storage — see the header
+// then the button timers (no storage â€” see the header
 // note). The animation step is leveltime-based:
 // pic = basepic + ((leveltime/speed + i) % numpics)
 // for i in basepic .. basepic+numpics. update_specials
@@ -2133,7 +2133,7 @@ pub fn update_specials(doom: &mut Doom) {
                         }
                     }
                 }
-                doom.s_start_sound_sector(b.sector, SfxId::Swtchn);
+                doom.s_start_sound_sector(b.sector, SfxId::SWTCHN);
                 doom.level.buttons[i] = Button::new();
             }
         }
@@ -2142,7 +2142,7 @@ pub fn update_specials(doom: &mut Doom) {
 }
 
 // Flat/texture animation sequences (p_spec.c animdefs):
-// (istexture, endname, startname, speed in tics) —
+// (istexture, endname, startname, speed in tics) â€”
 // note the C animdef_t field order is endname THEN
 // startname, so the literals list the higher-numbered
 // frame first ("NUKAGE3", "NUKAGE1"): basepic is the
@@ -2177,7 +2177,7 @@ const ANIMDEFS: [(bool, [u8; 8], [u8; 8], i32); 22] = [
 
 // P_InitPicAnims (p_spec.c): build rdata.anims from
 // ANIMDEFS, once at startup (C calls it from P_Init,
-// after R_InitTextures — the guest calls it from
+// after R_InitTextures â€” the guest calls it from
 // Doom::from_wad, after init_render). An entry whose
 // start name is not in the WAD is skipped (a different
 // episode / DOOM II-only anims in DOOM 1); numpics is
@@ -2223,8 +2223,8 @@ pub fn init_pic_anims(doom: &mut Doom) {
 // special line. Only the front sides of lines are usable.
 // Returns () per the contract (the C function returns a
 // boolean, but the contract's signature has no return type
-// and the callers in this tree — p_map.rs use_lines and
-// p_enemy.rs monster door-opening — use it as a statement;
+// and the callers in this tree â€” p_map.rs use_lines and
+// p_enemy.rs monster door-opening â€” use it as a statement;
 // p_enemy.rs recomputes the C "door opened" test itself).
 // P_UseSpecialLine (p_switch.c): called when a thing uses a
 // special line. Returns true when the line was usable (the
@@ -2263,7 +2263,7 @@ pub fn use_special_line(doom: &mut Doom, thing_idx: usize, line_idx: usize, side
         // SWITCHES
         7 => {
             // Build Stairs
-            if ev_build_stairs(doom, line_idx, StairType::Build8) {
+            if ev_build_stairs(doom, line_idx, StairType::BUILD8) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
@@ -2277,71 +2277,71 @@ pub fn use_special_line(doom: &mut Doom, thing_idx: usize, line_idx: usize, side
             // Exit level
             change_switch_texture(doom, line_idx, false);
             doom.game.secretexit = false;
-            doom.game.action = GameAction::Completed;
+            doom.game.action = GameAction::COMPLETED;
         }
         14 => {
             // Raise Floor 32 and change texture
-            if ev_do_plat(doom, line_idx, PlatType::RaiseAndChange, 32) {
+            if ev_do_plat(doom, line_idx, PlatType::RAISEANDCHANGE, 32) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         15 => {
             // Raise Floor 24 and change texture
-            if ev_do_plat(doom, line_idx, PlatType::RaiseAndChange, 24) {
+            if ev_do_plat(doom, line_idx, PlatType::RAISEANDCHANGE, 24) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         18 => {
             // Raise Floor to next highest floor
-            if ev_do_floor(doom, line_idx, FloorType::RaiseFloorToNearest) {
+            if ev_do_floor(doom, line_idx, FloorType::RAISEFLOORTONEAREST) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         20 => {
             // Raise Plat next highest floor and change texture
-            if ev_do_plat(doom, line_idx, PlatType::RaiseToNearestAndChange, 0) {
+            if ev_do_plat(doom, line_idx, PlatType::RAISETONEARESTANDCHANGE, 0) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         21 => {
             // PlatDownWaitUpStay
-            if ev_do_plat(doom, line_idx, PlatType::DownWaitUpStay, 0) {
+            if ev_do_plat(doom, line_idx, PlatType::DOWNWAITUPSTAY, 0) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         23 => {
             // Lower Floor to Lowest
-            if ev_do_floor(doom, line_idx, FloorType::LowerFloorToLowest) {
+            if ev_do_floor(doom, line_idx, FloorType::LOWERFLOORTOLOWEST) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         29 => {
             // Raise Door
-            if ev_do_door(doom, line_idx, DoorType::Normal) {
+            if ev_do_door(doom, line_idx, DoorType::NORMAL) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         41 => {
             // Lower Ceiling to Floor
-            if ev_do_ceiling(doom, line_idx, CeilingType::LowerToFloor) {
+            if ev_do_ceiling(doom, line_idx, CeilingType::LOWERTOFLOOR) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         71 => {
             // Turbo Lower Floor
-            if ev_do_floor(doom, line_idx, FloorType::TurboLower) {
+            if ev_do_floor(doom, line_idx, FloorType::TURBOLOWER) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         49 => {
             // Ceiling Crush And Raise
-            if ev_do_ceiling(doom, line_idx, CeilingType::CrushAndRaise) {
+            if ev_do_ceiling(doom, line_idx, CeilingType::CRUSHANDRAISE) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         50 => {
             // Close Door
-            if ev_do_door(doom, line_idx, DoorType::Close) {
+            if ev_do_door(doom, line_idx, DoorType::CLOSE) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
@@ -2352,198 +2352,198 @@ pub fn use_special_line(doom: &mut Doom, thing_idx: usize, line_idx: usize, side
             // to fail, so it is always the secret exit).
             change_switch_texture(doom, line_idx, false);
             doom.game.secretexit = true;
-            doom.game.action = GameAction::Completed;
+            doom.game.action = GameAction::COMPLETED;
         }
         55 => {
             // Raise Floor Crush
-            if ev_do_floor(doom, line_idx, FloorType::RaiseFloorCrush) {
+            if ev_do_floor(doom, line_idx, FloorType::RAISEFLOORCRUSH) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         101 => {
             // Raise Floor
-            if ev_do_floor(doom, line_idx, FloorType::RaiseFloor) {
+            if ev_do_floor(doom, line_idx, FloorType::RAISEFLOOR) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         102 => {
             // Lower Floor to Surrounding floor height
-            if ev_do_floor(doom, line_idx, FloorType::LowerFloor) {
+            if ev_do_floor(doom, line_idx, FloorType::LOWERFLOOR) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         103 => {
             // Open Door
-            if ev_do_door(doom, line_idx, DoorType::Open) {
+            if ev_do_door(doom, line_idx, DoorType::OPEN) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         111 => {
             // Blazing Door Raise
-            if ev_do_door(doom, line_idx, DoorType::BlazeRaise) {
+            if ev_do_door(doom, line_idx, DoorType::BLAZERAISE) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         112 => {
             // Blazing Door Open
-            if ev_do_door(doom, line_idx, DoorType::BlazeOpen) {
+            if ev_do_door(doom, line_idx, DoorType::BLAZEOPEN) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         113 => {
             // Blazing Door Close
-            if ev_do_door(doom, line_idx, DoorType::BlazeClose) {
+            if ev_do_door(doom, line_idx, DoorType::BLAZECLOSE) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         122 => {
             // Blazing PlatDownWaitUpStay
-            if ev_do_plat(doom, line_idx, PlatType::BlazeDwus, 0) {
+            if ev_do_plat(doom, line_idx, PlatType::BLAZEDWUS, 0) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         127 => {
             // Build Stairs Turbo 16
-            if ev_build_stairs(doom, line_idx, StairType::Turbo16) {
+            if ev_build_stairs(doom, line_idx, StairType::TURBO16) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         131 => {
             // Raise Floor Turbo
-            if ev_do_floor(doom, line_idx, FloorType::RaiseFloorTurbo) {
+            if ev_do_floor(doom, line_idx, FloorType::RAISEFLOORTURBO) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         133 | 135 | 137 => {
             // BlzOpenDoor BLUE / RED / YELLOW
-            if ev_do_locked_door(doom, line_idx, DoorType::BlazeOpen, thing_idx) {
+            if ev_do_locked_door(doom, line_idx, DoorType::BLAZEOPEN, thing_idx) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         140 => {
             // Raise Floor 512
-            if ev_do_floor(doom, line_idx, FloorType::RaiseFloor512) {
+            if ev_do_floor(doom, line_idx, FloorType::RAISEFLOOR512) {
                 change_switch_texture(doom, line_idx, false);
             }
         }
         // BUTTONS
         42 => {
             // Close Door
-            if ev_do_door(doom, line_idx, DoorType::Close) {
+            if ev_do_door(doom, line_idx, DoorType::CLOSE) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         43 => {
             // Lower Ceiling to Floor
-            if ev_do_ceiling(doom, line_idx, CeilingType::LowerToFloor) {
+            if ev_do_ceiling(doom, line_idx, CeilingType::LOWERTOFLOOR) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         45 => {
             // Lower Floor to Surrounding floor height
-            if ev_do_floor(doom, line_idx, FloorType::LowerFloor) {
+            if ev_do_floor(doom, line_idx, FloorType::LOWERFLOOR) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         60 => {
             // Lower Floor to Lowest
-            if ev_do_floor(doom, line_idx, FloorType::LowerFloorToLowest) {
+            if ev_do_floor(doom, line_idx, FloorType::LOWERFLOORTOLOWEST) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         61 => {
             // Open Door
-            if ev_do_door(doom, line_idx, DoorType::Open) {
+            if ev_do_door(doom, line_idx, DoorType::OPEN) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         62 => {
             // PlatDownWaitUpStay
-            if ev_do_plat(doom, line_idx, PlatType::DownWaitUpStay, 0) {
+            if ev_do_plat(doom, line_idx, PlatType::DOWNWAITUPSTAY, 0) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         63 => {
             // Raise Door
-            if ev_do_door(doom, line_idx, DoorType::Normal) {
+            if ev_do_door(doom, line_idx, DoorType::NORMAL) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         64 => {
             // Raise Floor to ceiling
-            if ev_do_floor(doom, line_idx, FloorType::RaiseFloor) {
+            if ev_do_floor(doom, line_idx, FloorType::RAISEFLOOR) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         66 => {
             // Raise Floor 24 and change texture
-            if ev_do_plat(doom, line_idx, PlatType::RaiseAndChange, 24) {
+            if ev_do_plat(doom, line_idx, PlatType::RAISEANDCHANGE, 24) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         67 => {
             // Raise Floor 32 and change texture
-            if ev_do_plat(doom, line_idx, PlatType::RaiseAndChange, 32) {
+            if ev_do_plat(doom, line_idx, PlatType::RAISEANDCHANGE, 32) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         65 => {
             // Raise Floor Crush
-            if ev_do_floor(doom, line_idx, FloorType::RaiseFloorCrush) {
+            if ev_do_floor(doom, line_idx, FloorType::RAISEFLOORCRUSH) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         68 => {
             // Raise Plat to next highest floor and change texture
-            if ev_do_plat(doom, line_idx, PlatType::RaiseToNearestAndChange, 0) {
+            if ev_do_plat(doom, line_idx, PlatType::RAISETONEARESTANDCHANGE, 0) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         69 => {
             // Raise Floor to next highest floor
-            if ev_do_floor(doom, line_idx, FloorType::RaiseFloorToNearest) {
+            if ev_do_floor(doom, line_idx, FloorType::RAISEFLOORTONEAREST) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         70 => {
             // Turbo Lower Floor
-            if ev_do_floor(doom, line_idx, FloorType::TurboLower) {
+            if ev_do_floor(doom, line_idx, FloorType::TURBOLOWER) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         114 => {
             // Blazing Door Raise
-            if ev_do_door(doom, line_idx, DoorType::BlazeRaise) {
+            if ev_do_door(doom, line_idx, DoorType::BLAZERAISE) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         115 => {
             // Blazing Door Open
-            if ev_do_door(doom, line_idx, DoorType::BlazeOpen) {
+            if ev_do_door(doom, line_idx, DoorType::BLAZEOPEN) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         116 => {
             // Blazing Door Close
-            if ev_do_door(doom, line_idx, DoorType::BlazeClose) {
+            if ev_do_door(doom, line_idx, DoorType::BLAZECLOSE) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         123 => {
             // Blazing PlatDownWaitUpStay
-            if ev_do_plat(doom, line_idx, PlatType::BlazeDwus, 0) {
+            if ev_do_plat(doom, line_idx, PlatType::BLAZEDWUS, 0) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         132 => {
             // Raise Floor Turbo
-            if ev_do_floor(doom, line_idx, FloorType::RaiseFloorTurbo) {
+            if ev_do_floor(doom, line_idx, FloorType::RAISEFLOORTURBO) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
         99 | 134 | 136 => {
             // BlzOpenDoor BLUE / RED / YELLOW
-            if ev_do_locked_door(doom, line_idx, DoorType::BlazeOpen, thing_idx) {
+            if ev_do_locked_door(doom, line_idx, DoorType::BLAZEOPEN, thing_idx) {
                 change_switch_texture(doom, line_idx, true);
             }
         }
@@ -2572,12 +2572,12 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
     if player_idx.is_none() {
         // Things that should NOT trigger specials...
         match doom.level.mobjs[thing_idx].mobj_type {
-            MobjType::Rocket
-            | MobjType::Plasma
-            | MobjType::Bfg
-            | MobjType::Troopshot
-            | MobjType::Headshot
-            | MobjType::Bruisershot => return,
+            MobjType::ROCKET
+            | MobjType::PLASMA
+            | MobjType::BFG
+            | MobjType::TROOPSHOT
+            | MobjType::HEADSHOT
+            | MobjType::BRUISERSHOT => return,
             _ => {}
         }
         let mut ok = false;
@@ -2596,37 +2596,37 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         // TRIGGERS. All from here to RETRIGGERS.
         2 => {
             // Open Door
-            ev_do_door(doom, line_idx, DoorType::Open);
+            ev_do_door(doom, line_idx, DoorType::OPEN);
             doom.level.lines[line_idx].special = 0;
         }
         3 => {
             // Close Door
-            ev_do_door(doom, line_idx, DoorType::Close);
+            ev_do_door(doom, line_idx, DoorType::CLOSE);
             doom.level.lines[line_idx].special = 0;
         }
         4 => {
             // Raise Door
-            ev_do_door(doom, line_idx, DoorType::Normal);
+            ev_do_door(doom, line_idx, DoorType::NORMAL);
             doom.level.lines[line_idx].special = 0;
         }
         5 => {
             // Raise Floor
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloor);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOOR);
             doom.level.lines[line_idx].special = 0;
         }
         6 => {
             // Fast Ceiling Crush & Raise
-            ev_do_ceiling(doom, line_idx, CeilingType::FastCrushAndRaise);
+            ev_do_ceiling(doom, line_idx, CeilingType::FASTCRUSHANDRAISE);
             doom.level.lines[line_idx].special = 0;
         }
         8 => {
             // Build Stairs
-            ev_build_stairs(doom, line_idx, StairType::Build8);
+            ev_build_stairs(doom, line_idx, StairType::BUILD8);
             doom.level.lines[line_idx].special = 0;
         }
         10 => {
             // PlatDownWaitUp
-            ev_do_plat(doom, line_idx, PlatType::DownWaitUpStay, 0);
+            ev_do_plat(doom, line_idx, PlatType::DOWNWAITUPSTAY, 0);
             doom.level.lines[line_idx].special = 0;
         }
         12 => {
@@ -2641,7 +2641,7 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         16 => {
             // Close Door 30
-            ev_do_door(doom, line_idx, DoorType::Close30ThenOpen);
+            ev_do_door(doom, line_idx, DoorType::CLOSE30THENOPEN);
             doom.level.lines[line_idx].special = 0;
         }
         17 => {
@@ -2651,22 +2651,22 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         19 => {
             // Lower Floor
-            ev_do_floor(doom, line_idx, FloorType::LowerFloor);
+            ev_do_floor(doom, line_idx, FloorType::LOWERFLOOR);
             doom.level.lines[line_idx].special = 0;
         }
         22 => {
             // Raise floor to nearest height and change texture
-            ev_do_plat(doom, line_idx, PlatType::RaiseToNearestAndChange, 0);
+            ev_do_plat(doom, line_idx, PlatType::RAISETONEARESTANDCHANGE, 0);
             doom.level.lines[line_idx].special = 0;
         }
         25 => {
             // Ceiling Crush and Raise
-            ev_do_ceiling(doom, line_idx, CeilingType::CrushAndRaise);
+            ev_do_ceiling(doom, line_idx, CeilingType::CRUSHANDRAISE);
             doom.level.lines[line_idx].special = 0;
         }
         30 => {
             // Raise floor to shortest texture height
-            ev_do_floor(doom, line_idx, FloorType::RaiseToTexture);
+            ev_do_floor(doom, line_idx, FloorType::RAISETOTEXTURE);
             doom.level.lines[line_idx].special = 0;
         }
         35 => {
@@ -2676,17 +2676,17 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         36 => {
             // Lower Floor (TURBO)
-            ev_do_floor(doom, line_idx, FloorType::TurboLower);
+            ev_do_floor(doom, line_idx, FloorType::TURBOLOWER);
             doom.level.lines[line_idx].special = 0;
         }
         37 => {
             // LowerAndChange
-            ev_do_floor(doom, line_idx, FloorType::LowerAndChange);
+            ev_do_floor(doom, line_idx, FloorType::LOWERANDCHANGE);
             doom.level.lines[line_idx].special = 0;
         }
         38 => {
             // Lower Floor To Lowest
-            ev_do_floor(doom, line_idx, FloorType::LowerFloorToLowest);
+            ev_do_floor(doom, line_idx, FloorType::LOWERFLOORTOLOWEST);
             doom.level.lines[line_idx].special = 0;
         }
         39 => {
@@ -2696,23 +2696,23 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         40 => {
             // RaiseCeilingLowerFloor
-            ev_do_ceiling(doom, line_idx, CeilingType::RaiseToHighest);
-            ev_do_floor(doom, line_idx, FloorType::LowerFloorToLowest);
+            ev_do_ceiling(doom, line_idx, CeilingType::RAISETOHIGHEST);
+            ev_do_floor(doom, line_idx, FloorType::LOWERFLOORTOLOWEST);
             doom.level.lines[line_idx].special = 0;
         }
         44 => {
             // Ceiling Crush
-            ev_do_ceiling(doom, line_idx, CeilingType::LowerAndCrush);
+            ev_do_ceiling(doom, line_idx, CeilingType::LOWERANDCRUSH);
             doom.level.lines[line_idx].special = 0;
         }
         52 => {
             // EXIT!
             doom.game.secretexit = false;
-            doom.game.action = GameAction::Completed;
+            doom.game.action = GameAction::COMPLETED;
         }
         53 => {
             // Perpetual Platform Raise
-            ev_do_plat(doom, line_idx, PlatType::PerpetualRaise, 0);
+            ev_do_plat(doom, line_idx, PlatType::PERPETUALRAISE, 0);
             doom.level.lines[line_idx].special = 0;
         }
         54 => {
@@ -2722,7 +2722,7 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         56 => {
             // Raise Floor Crush
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloorCrush);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOORCRUSH);
             doom.level.lines[line_idx].special = 0;
         }
         57 => {
@@ -2732,12 +2732,12 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         58 => {
             // Raise Floor 24
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloor24);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOOR24);
             doom.level.lines[line_idx].special = 0;
         }
         59 => {
             // Raise Floor 24 And Change
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloor24AndChange);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOOR24ANDCHANGE);
             doom.level.lines[line_idx].special = 0;
         }
         104 => {
@@ -2747,38 +2747,38 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         108 => {
             // Blazing Door Raise
-            ev_do_door(doom, line_idx, DoorType::BlazeRaise);
+            ev_do_door(doom, line_idx, DoorType::BLAZERAISE);
             doom.level.lines[line_idx].special = 0;
         }
         109 => {
             // Blazing Door Open
-            ev_do_door(doom, line_idx, DoorType::BlazeOpen);
+            ev_do_door(doom, line_idx, DoorType::BLAZEOPEN);
             doom.level.lines[line_idx].special = 0;
         }
         100 => {
             // Build Stairs Turbo 16
-            ev_build_stairs(doom, line_idx, StairType::Turbo16);
+            ev_build_stairs(doom, line_idx, StairType::TURBO16);
             doom.level.lines[line_idx].special = 0;
         }
         110 => {
             // Blazing Door Close
-            ev_do_door(doom, line_idx, DoorType::BlazeClose);
+            ev_do_door(doom, line_idx, DoorType::BLAZECLOSE);
             doom.level.lines[line_idx].special = 0;
         }
         119 => {
             // Raise floor to nearest surr. floor
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloorToNearest);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOORTONEAREST);
             doom.level.lines[line_idx].special = 0;
         }
         121 => {
             // Blazing PlatDownWaitUpStay
-            ev_do_plat(doom, line_idx, PlatType::BlazeDwus, 0);
+            ev_do_plat(doom, line_idx, PlatType::BLAZEDWUS, 0);
             doom.level.lines[line_idx].special = 0;
         }
         124 => {
             // Secret EXIT (see special 51).
             doom.game.secretexit = true;
-            doom.game.action = GameAction::Completed;
+            doom.game.action = GameAction::COMPLETED;
         }
         125 => {
             // TELEPORT MonsterONLY
@@ -2789,22 +2789,22 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         130 => {
             // Raise Floor Turbo
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloorTurbo);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOORTURBO);
             doom.level.lines[line_idx].special = 0;
         }
         141 => {
             // Silent Ceiling Crush & Raise
-            ev_do_ceiling(doom, line_idx, CeilingType::SilentCrushAndRaise);
+            ev_do_ceiling(doom, line_idx, CeilingType::SILENTCRUSHANDRAISE);
             doom.level.lines[line_idx].special = 0;
         }
         // RETRIGGERS. All from here till end.
         72 => {
             // Ceiling Crush
-            ev_do_ceiling(doom, line_idx, CeilingType::LowerAndCrush);
+            ev_do_ceiling(doom, line_idx, CeilingType::LOWERANDCRUSH);
         }
         73 => {
             // Ceiling Crush and Raise
-            ev_do_ceiling(doom, line_idx, CeilingType::CrushAndRaise);
+            ev_do_ceiling(doom, line_idx, CeilingType::CRUSHANDRAISE);
         }
         74 => {
             // Ceiling Crush Stop
@@ -2812,15 +2812,15 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         75 => {
             // Close Door
-            ev_do_door(doom, line_idx, DoorType::Close);
+            ev_do_door(doom, line_idx, DoorType::CLOSE);
         }
         76 => {
             // Close Door 30
-            ev_do_door(doom, line_idx, DoorType::Close30ThenOpen);
+            ev_do_door(doom, line_idx, DoorType::CLOSE30THENOPEN);
         }
         77 => {
             // Fast Ceiling Crush & Raise
-            ev_do_ceiling(doom, line_idx, CeilingType::FastCrushAndRaise);
+            ev_do_ceiling(doom, line_idx, CeilingType::FASTCRUSHANDRAISE);
         }
         79 => {
             // Lights Very Dark
@@ -2836,27 +2836,27 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         82 => {
             // Lower Floor To Lowest
-            ev_do_floor(doom, line_idx, FloorType::LowerFloorToLowest);
+            ev_do_floor(doom, line_idx, FloorType::LOWERFLOORTOLOWEST);
         }
         83 => {
             // Lower Floor
-            ev_do_floor(doom, line_idx, FloorType::LowerFloor);
+            ev_do_floor(doom, line_idx, FloorType::LOWERFLOOR);
         }
         84 => {
             // LowerAndChange
-            ev_do_floor(doom, line_idx, FloorType::LowerAndChange);
+            ev_do_floor(doom, line_idx, FloorType::LOWERANDCHANGE);
         }
         86 => {
             // Open Door
-            ev_do_door(doom, line_idx, DoorType::Open);
+            ev_do_door(doom, line_idx, DoorType::OPEN);
         }
         87 => {
             // Perpetual Platform Raise
-            ev_do_plat(doom, line_idx, PlatType::PerpetualRaise, 0);
+            ev_do_plat(doom, line_idx, PlatType::PERPETUALRAISE, 0);
         }
         88 => {
             // PlatDownWaitUp
-            ev_do_plat(doom, line_idx, PlatType::DownWaitUpStay, 0);
+            ev_do_plat(doom, line_idx, PlatType::DOWNWAITUPSTAY, 0);
         }
         89 => {
             // Platform Stop
@@ -2864,31 +2864,31 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         90 => {
             // Raise Door
-            ev_do_door(doom, line_idx, DoorType::Normal);
+            ev_do_door(doom, line_idx, DoorType::NORMAL);
         }
         91 => {
             // Raise Floor
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloor);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOOR);
         }
         92 => {
             // Raise Floor 24
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloor24);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOOR24);
         }
         93 => {
             // Raise Floor 24 And Change
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloor24AndChange);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOOR24ANDCHANGE);
         }
         94 => {
             // Raise Floor Crush
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloorCrush);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOORCRUSH);
         }
         95 => {
             // Raise floor to nearest height and change texture.
-            ev_do_plat(doom, line_idx, PlatType::RaiseToNearestAndChange, 0);
+            ev_do_plat(doom, line_idx, PlatType::RAISETONEARESTANDCHANGE, 0);
         }
         96 => {
             // Raise floor to shortest texture height
-            ev_do_floor(doom, line_idx, FloorType::RaiseToTexture);
+            ev_do_floor(doom, line_idx, FloorType::RAISETOTEXTURE);
         }
         97 => {
             // TELEPORT!
@@ -2896,23 +2896,23 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         98 => {
             // Lower Floor (TURBO)
-            ev_do_floor(doom, line_idx, FloorType::TurboLower);
+            ev_do_floor(doom, line_idx, FloorType::TURBOLOWER);
         }
         105 => {
             // Blazing Door Raise
-            ev_do_door(doom, line_idx, DoorType::BlazeRaise);
+            ev_do_door(doom, line_idx, DoorType::BLAZERAISE);
         }
         106 => {
             // Blazing Door Open
-            ev_do_door(doom, line_idx, DoorType::BlazeOpen);
+            ev_do_door(doom, line_idx, DoorType::BLAZEOPEN);
         }
         107 => {
             // Blazing Door Close
-            ev_do_door(doom, line_idx, DoorType::BlazeClose);
+            ev_do_door(doom, line_idx, DoorType::BLAZECLOSE);
         }
         120 => {
             // Blazing PlatDownWaitUpStay.
-            ev_do_plat(doom, line_idx, PlatType::BlazeDwus, 0);
+            ev_do_plat(doom, line_idx, PlatType::BLAZEDWUS, 0);
         }
         126 => {
             // TELEPORT MonsterONLY.
@@ -2922,11 +2922,11 @@ pub fn cross_special_line(doom: &mut Doom, line_idx: usize, side: i32, thing_idx
         }
         128 => {
             // Raise To Nearest Floor
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloorToNearest);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOORTONEAREST);
         }
         129 => {
             // Raise Floor Turbo
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloorTurbo);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOORTURBO);
         }
         _ => {}
     }
@@ -2953,17 +2953,17 @@ pub fn shoot_special_line(doom: &mut Doom, thing_idx: usize, line_idx: usize) {
     match special {
         24 => {
             // RAISE FLOOR
-            ev_do_floor(doom, line_idx, FloorType::RaiseFloor);
+            ev_do_floor(doom, line_idx, FloorType::RAISEFLOOR);
             change_switch_texture(doom, line_idx, false);
         }
         46 => {
             // OPEN DOOR
-            ev_do_door(doom, line_idx, DoorType::Open);
+            ev_do_door(doom, line_idx, DoorType::OPEN);
             change_switch_texture(doom, line_idx, true);
         }
         47 => {
             // RAISE FLOOR NEAR AND CHANGE
-            ev_do_plat(doom, line_idx, PlatType::RaiseToNearestAndChange, 0);
+            ev_do_plat(doom, line_idx, PlatType::RAISETONEARESTANDCHANGE, 0);
             change_switch_texture(doom, line_idx, false);
         }
         _ => {}
@@ -3029,7 +3029,7 @@ const SWITCH_NAMES: [[u8; 8]; 80] = [
 // live button, the press is ignored (the texture stays
 // swapped and the original timer keeps running). If no
 // slot is free, vanilla I_Errors ("P_StartButton: no
-// button slots left!") — the guest aborts the same way
+// button slots left!") â€” the guest aborts the same way
 // (crate::doom::i_error); silently skipping would let
 // the game continue in a state vanilla never reaches.
 pub fn start_button(doom: &mut Doom, line_idx: usize, where_: u8, texture: [u8; 8]) {
@@ -3093,9 +3093,9 @@ pub fn change_switch_texture(doom: &mut Doom, line_idx: usize, use_again: bool) 
     // first match to its pair (entry i^1).
     // EXIT SWITCH? (p_switch.c P_ChangeSwitchTexture)
     let switch_sound = if doom.level.lines[line_idx].special == 11 {
-        SfxId::Swtchx
+        SfxId::SWTCHX
     } else {
-        SfxId::Swtchn
+        SfxId::SWTCHN
     };
     let switch_sector = doom.level.sides[side].sector;
     let mut i: usize = 0;
@@ -3103,7 +3103,7 @@ pub fn change_switch_texture(doom: &mut Doom, line_idx: usize, use_again: bool) 
         if SWITCH_NAMES[i] == tex_top {
             doom.s_start_sound_sector(switch_sector, switch_sound);
             doom.level.sides[side].toptexture = SWITCH_NAMES[i ^ 1];
-            // P_StartButton(line, top, ...) when use_again —
+            // P_StartButton(line, top, ...) when use_again â€”
             // the button stores the ORIGINAL texture and
             // update_specials restores it after BUTTONTIME.
             if use_again {
@@ -3131,7 +3131,7 @@ pub fn change_switch_texture(doom: &mut Doom, line_idx: usize, use_again: bool) 
 
 // ----------------------------------------------------------------
 // Think functions (called by the parent's P_Ticker; struct by
-// value in, Option<SameStruct> out — Some keeps thinking, None
+// value in, Option<SameStruct> out â€” Some keeps thinking, None
 // finishes and the function clears sectors[sector].specialdata
 // itself before returning None).
 // ----------------------------------------------------------------
@@ -3144,17 +3144,17 @@ pub fn think_door(doom: &mut Doom, mut door: Door) -> Option<Door> {
             door.topcountdown -= 1;
             if door.topcountdown == 0 {
                 match door.kind {
-                    DoorType::BlazeRaise => {
+                    DoorType::BLAZERAISE => {
                         door.direction = -1;
-                        doom.s_start_sound_sector(door.sector, SfxId::Bdcls);
+                        doom.s_start_sound_sector(door.sector, SfxId::BDCLS);
                     }
-                    DoorType::Normal => {
+                    DoorType::NORMAL => {
                         door.direction = -1;
-                        doom.s_start_sound_sector(door.sector, SfxId::Dorcls);
+                        doom.s_start_sound_sector(door.sector, SfxId::DORCLS);
                     }
-                    DoorType::Close30ThenOpen => {
+                    DoorType::CLOSE30THENOPEN => {
                         door.direction = 1;
-                        doom.s_start_sound_sector(door.sector, SfxId::Doropn);
+                        doom.s_start_sound_sector(door.sector, SfxId::DOROPN);
                     }
                     _ => {}
                 }
@@ -3165,10 +3165,10 @@ pub fn think_door(doom: &mut Doom, mut door: Door) -> Option<Door> {
             door.topcountdown -= 1;
             if door.topcountdown == 0 {
                 match door.kind {
-                    DoorType::RaiseIn5Mins => {
+                    DoorType::RAISEIN5MINS => {
                         door.direction = 1;
-                        door.kind = DoorType::Normal;
-                        doom.s_start_sound_sector(door.sector, SfxId::Doropn);
+                        door.kind = DoorType::NORMAL;
+                        doom.s_start_sound_sector(door.sector, SfxId::DOROPN);
                     }
                     _ => {}
                 }
@@ -3178,31 +3178,31 @@ pub fn think_door(doom: &mut Doom, mut door: Door) -> Option<Door> {
             // DOWN
             let dest = doom.level.sectors[door.sector].floorheight;
             let res = move_plane(doom, door.sector, door.speed, dest, false, 1, door.direction);
-            if res == MoveResult::PastDest {
+            if res == MoveResult::PASTDEST {
                 match door.kind {
-                    DoorType::BlazeRaise | DoorType::BlazeClose => {
+                    DoorType::BLAZERAISE | DoorType::BLAZECLOSE => {
                         clear_specialdata(doom, door.sector);
-                        doom.s_start_sound_sector(door.sector, SfxId::Bdcls);
+                        doom.s_start_sound_sector(door.sector, SfxId::BDCLS);
                         return None;
                     }
-                    DoorType::Normal | DoorType::Close => {
+                    DoorType::NORMAL | DoorType::CLOSE => {
                         clear_specialdata(doom, door.sector);
                         return None;
                     }
-                    DoorType::Close30ThenOpen => {
+                    DoorType::CLOSE30THENOPEN => {
                         door.direction = 0;
                         door.topcountdown = TICRATE * 30;
                     }
                     _ => {}
                 }
-            } else if res == MoveResult::Crushed {
+            } else if res == MoveResult::CRUSHED {
                 match door.kind {
-                    DoorType::BlazeClose | DoorType::Close => {
+                    DoorType::BLAZECLOSE | DoorType::CLOSE => {
                         // DO NOT GO BACK UP!
                     }
                     _ => {
                         door.direction = 1;
-                        doom.s_start_sound_sector(door.sector, SfxId::Doropn);
+                        doom.s_start_sound_sector(door.sector, SfxId::DOROPN);
                     }
                 }
             }
@@ -3210,13 +3210,13 @@ pub fn think_door(doom: &mut Doom, mut door: Door) -> Option<Door> {
         1 => {
             // UP
             let res = move_plane(doom, door.sector, door.speed, door.topheight, false, 1, door.direction);
-            if res == MoveResult::PastDest {
+            if res == MoveResult::PASTDEST {
                 match door.kind {
-                    DoorType::BlazeRaise | DoorType::Normal => {
+                    DoorType::BLAZERAISE | DoorType::NORMAL => {
                         door.direction = 0;
                         door.topcountdown = door.topwait;
                     }
-                    DoorType::Close30ThenOpen | DoorType::BlazeOpen | DoorType::Open => {
+                    DoorType::CLOSE30THENOPEN | DoorType::BLAZEOPEN | DoorType::OPEN => {
                         clear_specialdata(doom, door.sector);
                         return None;
                     }
@@ -3241,23 +3241,23 @@ pub fn think_floor(doom: &mut Doom, floor: Floor) -> Option<Floor> {
         floor.direction,
     );
     if doom.level.leveltime & 7 == 0 {
-        doom.s_start_sound_sector(floor.sector, SfxId::Stnmov);
+        doom.s_start_sound_sector(floor.sector, SfxId::STNMOV);
     }
-    if res == MoveResult::PastDest {
+    if res == MoveResult::PASTDEST {
         let sector = floor.sector;
         clear_specialdata(doom, sector);
         if floor.direction == 1 {
-            if floor.kind == FloorType::DonutRaise {
+            if floor.kind == FloorType::DONUTRAISE {
                 doom.level.sectors[sector].special = floor.newspecial;
                 doom.level.sectors[sector].floorpic = floor.texture;
             }
         } else if floor.direction == -1 {
-            if floor.kind == FloorType::LowerAndChange {
+            if floor.kind == FloorType::LOWERANDCHANGE {
                 doom.level.sectors[sector].special = floor.newspecial;
                 doom.level.sectors[sector].floorpic = floor.texture;
             }
         }
-        doom.s_start_sound_sector(sector, SfxId::Pstop);
+        doom.s_start_sound_sector(sector, SfxId::PSTOP);
         return None;
     }
     Some(floor)
@@ -3273,21 +3273,21 @@ pub fn think_ceiling(doom: &mut Doom, mut ceiling: Ceiling) -> Option<Ceiling> {
             // UP
             let res = move_plane(doom, ceiling.sector, ceiling.speed, ceiling.topheight, false, 1, 1);
             if doom.level.leveltime & 7 == 0
-                && ceiling.kind != CeilingType::SilentCrushAndRaise
+                && ceiling.kind != CeilingType::SILENTCRUSHANDRAISE
             {
-                doom.s_start_sound_sector(ceiling.sector, SfxId::Stnmov);
+                doom.s_start_sound_sector(ceiling.sector, SfxId::STNMOV);
             }
-            if res == MoveResult::PastDest {
+            if res == MoveResult::PASTDEST {
                 match ceiling.kind {
-                    CeilingType::RaiseToHighest => {
+                    CeilingType::RAISETOHIGHEST => {
                         clear_specialdata(doom, ceiling.sector);
                         return None;
                     }
-                    CeilingType::SilentCrushAndRaise
-                    | CeilingType::FastCrushAndRaise
-                    | CeilingType::CrushAndRaise => {
-                        if ceiling.kind == CeilingType::SilentCrushAndRaise {
-                            doom.s_start_sound_sector(ceiling.sector, SfxId::Pstop);
+                    CeilingType::SILENTCRUSHANDRAISE
+                    | CeilingType::FASTCRUSHANDRAISE
+                    | CeilingType::CRUSHANDRAISE => {
+                        if ceiling.kind == CeilingType::SILENTCRUSHANDRAISE {
+                            doom.s_start_sound_sector(ceiling.sector, SfxId::PSTOP);
                         }
                         ceiling.direction = -1;
                     }
@@ -3307,33 +3307,33 @@ pub fn think_ceiling(doom: &mut Doom, mut ceiling: Ceiling) -> Option<Ceiling> {
                 -1,
             );
             if doom.level.leveltime & 7 == 0
-                && ceiling.kind != CeilingType::SilentCrushAndRaise
+                && ceiling.kind != CeilingType::SILENTCRUSHANDRAISE
             {
-                doom.s_start_sound_sector(ceiling.sector, SfxId::Stnmov);
+                doom.s_start_sound_sector(ceiling.sector, SfxId::STNMOV);
             }
-            if res == MoveResult::PastDest {
+            if res == MoveResult::PASTDEST {
                 match ceiling.kind {
-                    CeilingType::SilentCrushAndRaise | CeilingType::CrushAndRaise => {
-                        if ceiling.kind == CeilingType::SilentCrushAndRaise {
-                            doom.s_start_sound_sector(ceiling.sector, SfxId::Pstop);
+                    CeilingType::SILENTCRUSHANDRAISE | CeilingType::CRUSHANDRAISE => {
+                        if ceiling.kind == CeilingType::SILENTCRUSHANDRAISE {
+                            doom.s_start_sound_sector(ceiling.sector, SfxId::PSTOP);
                         }
                         ceiling.speed = CEILSPEED;
                         ceiling.direction = 1;
                     }
-                    CeilingType::FastCrushAndRaise => {
+                    CeilingType::FASTCRUSHANDRAISE => {
                         ceiling.direction = 1;
                     }
-                    CeilingType::LowerAndCrush | CeilingType::LowerToFloor => {
+                    CeilingType::LOWERANDCRUSH | CeilingType::LOWERTOFLOOR => {
                         clear_specialdata(doom, ceiling.sector);
                         return None;
                     }
                     _ => {}
                 }
-            } else if res == MoveResult::Crushed {
+            } else if res == MoveResult::CRUSHED {
                 match ceiling.kind {
-                    CeilingType::SilentCrushAndRaise
-                    | CeilingType::CrushAndRaise
-                    | CeilingType::LowerAndCrush => {
+                    CeilingType::SILENTCRUSHANDRAISE
+                    | CeilingType::CRUSHANDRAISE
+                    | CeilingType::LOWERANDCRUSH => {
                         ceiling.speed = CEILSPEED / 8;
                     }
                     _ => {}
@@ -3348,27 +3348,27 @@ pub fn think_ceiling(doom: &mut Doom, mut ceiling: Ceiling) -> Option<Ceiling> {
 // T_PlatRaise (p_plats.c).
 pub fn think_plat(doom: &mut Doom, mut plat: Plat) -> Option<Plat> {
     match plat.status {
-        PlatStatus::Up => {
+        PlatStatus::UP => {
             let res = move_plane(doom, plat.sector, plat.speed, plat.high, plat.crush, 0, 1);
             if doom.level.leveltime & 7 == 0
-                && (plat.kind == PlatType::RaiseAndChange
-                    || plat.kind == PlatType::RaiseToNearestAndChange)
+                && (plat.kind == PlatType::RAISEANDCHANGE
+                    || plat.kind == PlatType::RAISETONEARESTANDCHANGE)
             {
-                doom.s_start_sound_sector(plat.sector, SfxId::Stnmov);
+                doom.s_start_sound_sector(plat.sector, SfxId::STNMOV);
             }
-            if res == MoveResult::Crushed && !plat.crush {
+            if res == MoveResult::CRUSHED && !plat.crush {
                 plat.count = plat.wait;
-                plat.status = PlatStatus::Down;
-                doom.s_start_sound_sector(plat.sector, SfxId::Pstart);
-            } else if res == MoveResult::PastDest {
+                plat.status = PlatStatus::DOWN;
+                doom.s_start_sound_sector(plat.sector, SfxId::PSTART);
+            } else if res == MoveResult::PASTDEST {
                 plat.count = plat.wait;
-                plat.status = PlatStatus::Waiting;
-                doom.s_start_sound_sector(plat.sector, SfxId::Pstop);
+                plat.status = PlatStatus::WAITING;
+                doom.s_start_sound_sector(plat.sector, SfxId::PSTOP);
                 match plat.kind {
-                    PlatType::BlazeDwus
-                    | PlatType::DownWaitUpStay
-                    | PlatType::RaiseAndChange
-                    | PlatType::RaiseToNearestAndChange => {
+                    PlatType::BLAZEDWUS
+                    | PlatType::DOWNWAITUPSTAY
+                    | PlatType::RAISEANDCHANGE
+                    | PlatType::RAISETONEARESTANDCHANGE => {
                         clear_specialdata(doom, plat.sector);
                         return None;
                     }
@@ -3376,26 +3376,26 @@ pub fn think_plat(doom: &mut Doom, mut plat: Plat) -> Option<Plat> {
                 }
             }
         }
-        PlatStatus::Down => {
+        PlatStatus::DOWN => {
             let res = move_plane(doom, plat.sector, plat.speed, plat.low, false, 0, -1);
-            if res == MoveResult::PastDest {
+            if res == MoveResult::PASTDEST {
                 plat.count = plat.wait;
-                plat.status = PlatStatus::Waiting;
-                doom.s_start_sound_sector(plat.sector, SfxId::Pstop);
+                plat.status = PlatStatus::WAITING;
+                doom.s_start_sound_sector(plat.sector, SfxId::PSTOP);
             }
         }
-        PlatStatus::Waiting => {
+        PlatStatus::WAITING => {
             plat.count -= 1;
             if plat.count == 0 {
                 if doom.level.sectors[plat.sector].floorheight == plat.low {
-                    plat.status = PlatStatus::Up;
+                    plat.status = PlatStatus::UP;
                 } else {
-                    plat.status = PlatStatus::Down;
+                    plat.status = PlatStatus::DOWN;
                 }
-                doom.s_start_sound_sector(plat.sector, SfxId::Pstart);
+                doom.s_start_sound_sector(plat.sector, SfxId::PSTART);
             }
         }
-        PlatStatus::InStasis => {}
+        PlatStatus::INSTASIS => {}
     }
     Some(plat)
 }
@@ -3474,521 +3474,4 @@ pub fn think_fire_flicker(doom: &mut Doom, mut flicker: FireFlicker) -> Option<F
     }
     flicker.count = 4;
     Some(flicker)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::d_iwad::Skill;
-    use crate::doom::Doom;
-    use crate::fixed::FRACUNIT;
-    use crate::info::MobjType;
-    use crate::p_mapdata::{Level, Line, Sector, Side, SlopeType};
-    use crate::p_mobj::Mobj;
-    use crate::p_setup::setup_level;
-    use crate::p_tick::Thinker;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        Doom::from_wad(wad).ok()
-    }
-
-    fn new_sector(floorheight: Fixed, ceilingheight: Fixed, special: i32, tag: i32) -> Sector {
-        Sector {
-            floorheight: floorheight,
-            ceilingheight: ceilingheight,
-            floorpic: [0u8; 8],
-            ceilingpic: [0u8; 8],
-            floorpic_num: -1,
-            ceilingpic_num: -1,
-            lightlevel: 160,
-            special: special,
-            tag: tag,
-            soundtraversed: 0,
-            soundtarget: None,
-            blockbox: [0; 4],
-            validcount: 0,
-            thinglist: Vec::new(),
-            specialdata: None,
-            lines: Vec::new(),
-        }
-    }
-
-    fn new_side(sector: usize) -> Side {
-        Side {
-            textureoffset: 0,
-            rowoffset: 0,
-            toptexture: [0u8; 8],
-            bottomtexture: [0u8; 8],
-            midtexture: [0u8; 8],
-            toptexture_num: -1,
-            bottomtexture_num: -1,
-            midtexture_num: -1,
-            sector: sector,
-        }
-    }
-
-    fn new_line(special: i32, tag: i32, frontsector: usize, backsector: Option<usize>) -> Line {
-        Line {
-            v1: 0,
-            v2: 0,
-            dx: 0,
-            dy: 0,
-            flags: ML_TWOSIDED,
-            special: special,
-            tag: tag,
-            sidenum: [0, 1],
-            bbox: [0; 4],
-            slopetype: SlopeType::Horizontal,
-            frontsector: frontsector,
-            backsector: backsector,
-            validcount: 0,
-        }
-    }
-
-    // One door sector (0, closed: ceiling at floor level) beside
-    // a room sector (1, 128 units high), joined by a two-sided
-    // manual door line (special 1), plus a player mobj.
-    fn door_doom() -> Option<Doom> {
-        let mut doom = real_doom()?;
-        let mut level = Level::new();
-        let mut sec0 = new_sector(0, 0, 0, 0);
-        sec0.lines.push(0);
-        let mut sec1 = new_sector(0, 128 * FRACUNIT, 0, 0);
-        sec1.lines.push(0);
-        level.sectors.push(sec0);
-        level.sectors.push(sec1);
-        level.sides.push(new_side(1));
-        level.sides.push(new_side(0));
-        level.lines.push(new_line(1, 0, 1, Some(0)));
-        let mut player = Mobj::new();
-        player.mobj_type = MobjType::Player;
-        player.player = Some(0);
-        player.floorz = 0;
-        player.ceilingz = 128 * FRACUNIT;
-        player.height = 56 * FRACUNIT;
-        player.radius = 16 * FRACUNIT;
-        level.mobjs.push(player);
-        doom.level = level;
-        Some(doom)
-    }
-
-    // Run one tic of the door thinker, mimicking the P_Ticker
-    // protocol (take out, call, restore unless finished).
-    // Returns false when the thinker is gone.
-    fn step_door(doom: &mut Doom) -> bool {
-        let th = match doom.level.sectors[0].specialdata {
-            Some(t) => t,
-            None => return false,
-        };
-        let thinker = std::mem::replace(&mut doom.level.thinkers[th], Thinker::Dead);
-        match thinker {
-            Thinker::Door(d) => {
-                if let Some(d2) = think_door(doom, d) {
-                    doom.level.thinkers[th] = Thinker::Door(d2);
-                    true
-                } else {
-                    false
-                }
-            }
-            _ => false,
-        }
-    }
-
-    #[test]
-    fn door_opens_waits_and_closes() {
-        let mut doom = match door_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        use_special_line(&mut doom, 0, 0, 0);
-        assert_eq!(doom.level.thinkers.len(), 1);
-        assert_eq!(doom.level.sectors[0].specialdata, Some(0));
-        // Top height is the lowest surrounding ceiling minus 4.
-        assert_eq!(doom.level.sectors[0].ceilingheight, 0);
-        let mut tics: i32 = 0;
-        while doom.level.sectors[0].specialdata.is_some() && tics < 400 {
-            step_door(&mut doom);
-            tics += 1;
-            if tics == 10 {
-                // 2 units/tic for 10 tics.
-                assert_eq!(doom.level.sectors[0].ceilingheight, 20 * FRACUNIT);
-            }
-            if tics == 63 {
-                assert_eq!(doom.level.sectors[0].ceilingheight, 124 * FRACUNIT);
-            }
-        }
-        assert!(tics < 400);
-        // Back to closed, thinker gone, link cleared.
-        assert_eq!(doom.level.sectors[0].ceilingheight, 0);
-        assert_eq!(doom.level.sectors[0].specialdata, None);
-    }
-
-    #[test]
-    fn change_switch_texture_swaps_and_back() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let mut level = Level::new();
-        level.sectors.push(new_sector(0, 128 * FRACUNIT, 0, 0));
-        let mut side = new_side(0);
-        side.midtexture = *b"SW1BRCOM";
-        level.sides.push(side);
-        let mut line = new_line(7, 0, 0, None);
-        line.sidenum = [0, -1];
-        level.lines.push(line);
-        doom.level = level;
-
-        // Button (use_again): swaps, does not clear the special.
-        change_switch_texture(&mut doom, 0, true);
-        assert_eq!(doom.level.sides[0].midtexture, *b"SW2BRCOM");
-        assert_eq!(doom.level.lines[0].special, 7);
-        // Swapping again swaps back (the pair is symmetric).
-        change_switch_texture(&mut doom, 0, true);
-        assert_eq!(doom.level.sides[0].midtexture, *b"SW1BRCOM");
-        // Switch (not use_again): swaps and clears the special.
-        change_switch_texture(&mut doom, 0, false);
-        assert_eq!(doom.level.sides[0].midtexture, *b"SW2BRCOM");
-        assert_eq!(doom.level.lines[0].special, 0);
-        // A non-switch texture is untouched.
-        doom.level.sides[0].midtexture = *b"DOOR3\0\0\0";
-        change_switch_texture(&mut doom, 0, true);
-        assert_eq!(doom.level.sides[0].midtexture, *b"DOOR3\0\0\0");
-    }
-
-    #[test]
-    fn button_reverts_after_35_tics() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let mut level = Level::new();
-        level.sectors.push(new_sector(0, 128 * FRACUNIT, 0, 0));
-        let mut side = new_side(0);
-        side.midtexture = *b"SW1BRCOM";
-        level.sides.push(side);
-        let mut line = new_line(7, 0, 0, None);
-        line.sidenum = [0, -1];
-        level.lines.push(line);
-        doom.level = level;
-
-        // Press the button: swaps, starts a 35-tic timer,
-        // and stores the original texture.
-        change_switch_texture(&mut doom, 0, true);
-        assert_eq!(doom.level.sides[0].midtexture, *b"SW2BRCOM");
-        assert_eq!(doom.level.buttons[0].btimer, BUTTONTIME);
-        assert_eq!(doom.level.buttons[0].btexture, *b"SW1BRCOM");
-        // 34 tics: still swapped.
-        let mut t = 0;
-        while t < BUTTONTIME - 1 {
-            update_specials(&mut doom);
-            t = t + 1;
-        }
-        assert_eq!(doom.level.sides[0].midtexture, *b"SW2BRCOM");
-        assert_eq!(doom.level.buttons[0].btimer, 1);
-        // The 35th tic restores the original texture and
-        // clears the slot.
-        update_specials(&mut doom);
-        assert_eq!(doom.level.sides[0].midtexture, *b"SW1BRCOM");
-        assert_eq!(doom.level.buttons[0].btimer, 0);
-    }
-
-    #[test]
-    fn button_press_while_live_does_not_restart() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let mut level = Level::new();
-        level.sectors.push(new_sector(0, 128 * FRACUNIT, 0, 0));
-        let mut side = new_side(0);
-        side.midtexture = *b"SW1BRCOM";
-        level.sides.push(side);
-        let mut line = new_line(7, 0, 0, None);
-        line.sidenum = [0, -1];
-        level.lines.push(line);
-        doom.level = level;
-
-        change_switch_texture(&mut doom, 0, true);
-        // A second press swaps the texture back (the pair
-        // is symmetric) but does not add a second button
-        // and does not restart the first timer
-        // (P_StartButton returns early for a live line).
-        change_switch_texture(&mut doom, 0, true);
-        let mut live = 0;
-        let mut i = 0;
-        while i < MAXBUTTONS {
-            if doom.level.buttons[i].btimer != 0 {
-                live = live + 1;
-            }
-            i = i + 1;
-        }
-        assert_eq!(live, 1);
-        assert_eq!(doom.level.buttons[0].btimer, BUTTONTIME);
-        assert_eq!(doom.level.buttons[0].btexture, *b"SW1BRCOM");
-    }
-
-    #[test]
-    fn free_button_slot_none_when_full() {
-        // The full-list decision behind P_StartButton's
-        // I_Error (p_switch.c: no button slots left).
-        // Sixteen distinct lines fill all 16 slots; the
-        // 17th press would abort (crate::doom::i_error),
-        // which cannot be exercised in-process — cargo
-        // test --release builds with panic=abort, so a
-        // test that pressed a 17th button would abort the
-        // whole test binary. The decision itself is pinned
-        // here instead.
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let mut level = Level::new();
-        level.sectors.push(new_sector(0, 128 * FRACUNIT, 0, 0));
-        let mut side = new_side(0);
-        side.midtexture = *b"SW1BRCOM";
-        level.sides.push(side);
-        let mut l = 0;
-        while l < MAXBUTTONS {
-            let mut line = new_line(7, 0, 0, None);
-            line.sidenum = [0, -1];
-            level.lines.push(line);
-            l = l + 1;
-        }
-        doom.level = level;
-
-        assert_eq!(free_button_slot(&doom), Some(0));
-        let mut l = 0;
-        while l < MAXBUTTONS {
-            start_button(&mut doom, l, 0, *b"SW1BRCOM");
-            l = l + 1;
-        }
-        assert_eq!(free_button_slot(&doom), None);
-        // Freeing one slot makes it the next free slot.
-        doom.level.buttons[3].btimer = 0;
-        assert_eq!(free_button_slot(&doom), Some(3));
-    }
-
-    #[test]
-    fn raise_to_texture_e2m2_special_30() {
-        // Gap 7: E2M2's only special-30 line (1495, tag 9)
-        // raises sectors 154-156 from floor 24 to
-        // 24 + 72 = 96 — the shortest bottom texture on
-        // their two-sided lines is COMPTALL, 72 tall
-        // (computed from the WAD's TEXTURE1, two-sided
-        // lines only, as the C code requires). DEMO2
-        // never reaches the line (its player x peaks at
-        // 1677; the line is at x 2048-2240, y 4224), so
-        // the arm is exercised here on the real map
-        // instead of via a demo.
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        setup_level(&mut doom, 2, 2, 1, Skill::Medium);
-        assert_eq!(doom.level.lines[1495].special, 30);
-        assert_eq!(doom.level.lines[1495].tag, 9);
-        let mut s = 154usize;
-        while s <= 156 {
-            assert_eq!(doom.level.sectors[s].floorheight, 24 * FRACUNIT);
-            s = s + 1;
-        }
-        let player = match doom.game.players[0].mo {
-            Some(m) => m,
-            None => return,
-        };
-        // Walk the line: it is a once-only trigger, so
-        // the special clears and one RaiseToTexture floor
-        // thinker per tagged sector is created.
-        cross_special_line(&mut doom, 1495, 0, player);
-        assert_eq!(doom.level.lines[1495].special, 0);
-        let mut raised = 0;
-        let mut i = 0;
-        while i < doom.level.thinkers.len() {
-            if let Thinker::Floor(f) = &doom.level.thinkers[i] {
-                if f.kind == FloorType::RaiseToTexture {
-                    assert_eq!(f.floordestheight, 96 * FRACUNIT);
-                    assert_eq!(f.direction, 1);
-                    assert!(f.sector == 154 || f.sector == 155 || f.sector == 156);
-                    raised = raised + 1;
-                }
-            }
-            i = i + 1;
-        }
-        assert_eq!(raised, 3);
-    }
-
-    #[test]
-    fn spawn_specials_lights_and_secret() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let mut level = Level::new();
-        level.sectors.push(new_sector(0, 128 * FRACUNIT, 8, 0));
-        level.sectors.push(new_sector(0, 128 * FRACUNIT, 9, 0));
-        level.sectors.push(new_sector(0, 128 * FRACUNIT, 17, 0));
-        level.sectors.push(new_sector(0, 128 * FRACUNIT, 4, 0));
-        doom.level = level;
-        spawn_specials(&mut doom);
-        assert_eq!(doom.level.totalsecret, 1);
-        // Glow + fire flicker clear their sector special; the
-        // secret sector keeps special 9; the strobe/death-slime
-        // sector keeps special 4.
-        assert_eq!(doom.level.sectors[0].special, 0);
-        assert_eq!(doom.level.sectors[1].special, 9);
-        assert_eq!(doom.level.sectors[2].special, 0);
-        assert_eq!(doom.level.sectors[3].special, 4);
-        let mut glow = 0;
-        let mut flicker = 0;
-        let mut strobe = 0;
-        let mut i: usize = 0;
-        while i < doom.level.thinkers.len() {
-            match doom.level.thinkers[i] {
-                Thinker::Glow(_) => glow += 1,
-                Thinker::FireFlicker(_) => flicker += 1,
-                Thinker::Strobe(_) => strobe += 1,
-                _ => {}
-            }
-            i = i + 1;
-        }
-        assert_eq!((glow, flicker, strobe), (1, 1, 1));
-    }
-
-    #[test]
-    fn update_specials_scrolls_line_48() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let mut level = Level::new();
-        level.sectors.push(new_sector(0, 128 * FRACUNIT, 0, 0));
-        level.sides.push(new_side(0));
-        let mut line = new_line(48, 0, 0, None);
-        line.sidenum = [0, -1];
-        level.lines.push(line);
-        doom.level = level;
-        update_specials(&mut doom);
-        update_specials(&mut doom);
-        assert_eq!(doom.level.sides[0].textureoffset, 2 * FRACUNIT);
-    }
-
-    fn name8(s: &str) -> [u8; 8] {
-        let mut out = [0u8; 8];
-        let bytes = s.as_bytes();
-        let mut i: usize = 0;
-        while i < 8 && i < bytes.len() {
-            out[i] = bytes[i];
-            i = i + 1;
-        }
-        out
-    }
-
-    #[test]
-    fn update_specials_animates_flats_and_textures() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        // P_InitPicAnims at startup built the anim list
-        // from the WAD. The DOOM 1 flat cycles are all
-        // present (NUKAGE 3, FWATER 4, LAVA 4, BLOOD 3
-        // frames, speed 8); the DOOM II-only cycles
-        // (RROCK, SLIME, SWATER) are skipped. A missing
-        // cycle is a failure, not a skip: the WAD is
-        // present in this test, so `None` here means the
-        // table was built wrong.
-        let flat_cycles: [(&str, i32); 4] = [
-            ("NUKAGE1", 3),
-            ("FWATER1", 4),
-            ("LAVA1", 4),
-            ("BLOOD1", 3),
-        ];
-        let mut ci: usize = 0;
-        while ci < flat_cycles.len() {
-            let (first, numpics) = flat_cycles[ci];
-            let n = crate::r_data::flat_num_for_name(&doom.rdata, &doom.wad, &name8(first));
-            assert!(n >= 0);
-            let mut found = false;
-            let mut ai: usize = 0;
-            while ai < doom.rdata.anims.len() {
-                let a = doom.rdata.anims[ai];
-                if !a.istexture && n >= a.basepic && n < a.basepic + a.numpics {
-                    assert_eq!(a.numpics, numpics);
-                    assert_eq!(a.speed, 8);
-                    found = true;
-                }
-                ai = ai + 1;
-            }
-            assert!(found, "missing flat cycle for {}", first);
-            ci = ci + 1;
-        }
-        // The NUKAGE cycle, for the step checks below.
-        let nuk = crate::r_data::flat_num_for_name(
-            &doom.rdata,
-            &doom.wad,
-            &name8("NUKAGE1"),
-        );
-        assert!(nuk >= 0);
-        let mut flat_anim: Option<Anim> = None;
-        let mut ai: usize = 0;
-        while ai < doom.rdata.anims.len() {
-            let a = doom.rdata.anims[ai];
-            if !a.istexture && nuk >= a.basepic && nuk < a.basepic + a.numpics {
-                flat_anim = Some(a);
-            }
-            ai = ai + 1;
-        }
-        let anim = match flat_anim {
-            Some(a) => a,
-            None => panic!("missing NUKAGE flat cycle"),
-        };
-        assert_eq!(anim.numpics, 3);
-        assert_eq!(anim.speed, 8);
-        // The C step, pic = basepic + ((leveltime/speed
-        // + i) % numpics), applied exactly at leveltime
-        // 0, 8 and 16 (one frame per 8 tics).
-        let mut lt: i32 = 0;
-        while lt <= 16 {
-            doom.level.leveltime = lt;
-            update_specials(&mut doom);
-            let mut i = anim.basepic;
-            while i < anim.basepic + anim.numpics {
-                let want = anim.basepic + ((lt / anim.speed + i) % anim.numpics);
-                assert_eq!(doom.rdata.flattranslation[i as usize], want);
-                i = i + 1;
-            }
-            lt = lt + 8;
-        }
-        // And a texture cycle: BLODGR4 -> BLODGR1, 4
-        // frames, speed 8, advancing the same way.
-        let blod = crate::r_data::texture_num_for_name(&doom.rdata, &name8("BLODGR1"));
-        assert!(blod >= 0);
-        let mut tex_anim: Option<Anim> = None;
-        let mut ai: usize = 0;
-        while ai < doom.rdata.anims.len() {
-            let a = doom.rdata.anims[ai];
-            if a.istexture && blod >= a.basepic && blod < a.basepic + a.numpics {
-                tex_anim = Some(a);
-            }
-            ai = ai + 1;
-        }
-        let tanim = match tex_anim {
-            Some(a) => a,
-            None => panic!("missing BLODGR texture cycle"),
-        };
-        assert_eq!(tanim.numpics, 4);
-        assert_eq!(tanim.speed, 8);
-        doom.level.leveltime = 8;
-        update_specials(&mut doom);
-        let mut i = tanim.basepic;
-        while i < tanim.basepic + tanim.numpics {
-            let want = tanim.basepic + ((8 / tanim.speed + i) % tanim.numpics);
-            assert_eq!(doom.rdata.texturetranslation[i as usize], want);
-            i = i + 1;
-        }
-    }
 }

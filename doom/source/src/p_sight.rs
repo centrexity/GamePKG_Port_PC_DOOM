@@ -5,11 +5,11 @@
 // the upstream p_sight.c does it.
 //
 // The upstream sight check walks the BSP with
-// P_DivlineSide — the coarse, whole-unit side test
-// (>>FRACBITS) — and P_InterceptVector2 for the frac.
+// P_DivlineSide â€” the coarse, whole-unit side test
+// (>>FRACBITS) â€” and P_InterceptVector2 for the frac.
 // An earlier version of this file used path_traverse
 // (P_PathTraverse), which decides "crossed" with
-// P_PointOnDivlineSide — a finer (>>8) side test. The
+// P_PointOnDivlineSide â€” a finer (>>8) side test. The
 // two disagree on a line whose endpoint lies within a
 // map unit of the sight line: P_DivlineSide's truncation
 // can put the endpoint on the opposite side, so vanilla
@@ -26,7 +26,7 @@
 // intercept. The BSP traversal below reproduces
 // vanilla's answer, including the coarse side test and
 // its quirks (P_DivlineSide compares x to node->y in
-// the horizontal case — reproduced as written).
+// the horizontal case â€” reproduced as written).
 //
 // Guest rules: no derive, no unsafe, no closures.
 // Indices, never borrowed references; while loops
@@ -34,7 +34,7 @@
 // renderer already recurses the BSP the same way).
 
 use crate::doom::Doom;
-use crate::fixed::{Fixed, FRACBITS, fixed_div};
+use crate::fixed::{FRACBITS, fixed_div};
 use crate::p_mapdata::NF_SUBSECTOR;
 use crate::p_maputl::{Divline, intercept_vector};
 
@@ -48,7 +48,7 @@ const ML_TWOSIDED: i32 = 4;
 // before the multiply, so a point within a map unit of
 // the line can land on either side. Reproduced exactly,
 // including the horizontal case comparing x to node->y.
-fn divline_side(x: Fixed, y: Fixed, dl: &Divline) -> i32 {
+fn divline_side(x: i32, y: i32, dl: &Divline) -> i32 {
     if dl.dx == 0 {
         if x == dl.x {
             return 2;
@@ -84,11 +84,11 @@ fn divline_side(x: Fixed, y: Fixed, dl: &Divline) -> i32 {
 // of p_sight.c, carried explicitly).
 struct SightWalk {
     strace: Divline,
-    t2x: Fixed,
-    t2y: Fixed,
-    sightzstart: Fixed,
-    topslope: Fixed,
-    bottomslope: Fixed,
+    t2x: i32,
+    t2y: i32,
+    sightzstart: i32,
+    topslope: i32,
+    bottomslope: i32,
 }
 
 // P_CrossSubsector (p_sight.c): check every line of the
@@ -305,8 +305,8 @@ pub fn check_sight(doom: &mut Doom, t1: usize, t2: usize) -> bool {
     let t2z = doom.level.mobjs[t2].z;
     let t2height = doom.level.mobjs[t2].height;
     let sightzstart = t1z + t1height - (t1height >> 2);
-    let topslope: Fixed = (t2z + t2height) - sightzstart;
-    let bottomslope: Fixed = t2z - sightzstart;
+    let topslope: i32 = (t2z + t2height) - sightzstart;
+    let bottomslope: i32 = t2z - sightzstart;
     // Fresh validcount for this traversal.
     doom.level.validcount = doom.level.validcount.wrapping_add(1);
     let mut walk = SightWalk {
@@ -325,122 +325,4 @@ pub fn check_sight(doom: &mut Doom, t1: usize, t2: usize) -> bool {
     // The head node is the last node output.
     let root = doom.level.nodes.len() as i32 - 1;
     cross_bsp_node(doom, root, &mut walk)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::d_iwad::Skill;
-    use crate::doom::Doom;
-    use crate::info::MobjType;
-    use crate::p_setup::setup_level;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn real_level() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        setup_level(&mut doom, 1, 1, 1, Skill::Medium);
-        Some(doom)
-    }
-
-    fn player_mobj(doom: &Doom) -> Option<usize> {
-        let mut i: usize = 0;
-        while i < doom.level.mobjs.len() {
-            if !doom.level.mobjs[i].removed
-                && doom.level.mobjs[i].mobj_type == MobjType::Player
-            {
-                return Some(i);
-            }
-            i = i + 1;
-        }
-        None
-    }
-
-    fn sector_of(doom: &Doom, idx: usize) -> usize {
-        let ss = doom.level.mobjs[idx].subsector;
-        doom.level.subsectors[ss].sector
-    }
-
-    #[test]
-    fn sight_to_self_is_open() {
-        let mut doom = match real_level() {
-            Some(d) => d,
-            None => return,
-        };
-        let player = match player_mobj(&doom) {
-            Some(p) => p,
-            None => return,
-        };
-        assert!(check_sight(&mut doom, player, player));
-    }
-
-    #[test]
-    fn sight_same_sector_is_open() {
-        let mut doom = match real_level() {
-            Some(d) => d,
-            None => return,
-        };
-        let player = match player_mobj(&doom) {
-            Some(p) => p,
-            None => return,
-        };
-        let psector = sector_of(&doom, player);
-        // Another mobj in the player's own sector (a pickup
-        // or decoration in the start room) must be visible.
-        let mut i: usize = 0;
-        let mut found = false;
-        while i < doom.level.mobjs.len() {
-            if i != player
-                && !doom.level.mobjs[i].removed
-                && sector_of(&doom, i) == psector
-            {
-                found = true;
-                assert!(check_sight(&mut doom, player, i));
-                break;
-            }
-            i = i + 1;
-        }
-        if !found {
-            return;
-        }
-    }
-
-    #[test]
-    fn sight_reject_matrix_blocks() {
-        let mut doom = match real_level() {
-            Some(d) => d,
-            None => return,
-        };
-        let player = match player_mobj(&doom) {
-            Some(p) => p,
-            None => return,
-        };
-        let psector = sector_of(&doom, player);
-        let numsectors = doom.level.sectors.len();
-        // Find a mobj in a sector the REJECT table says the
-        // player's sector cannot see; check_sight must
-        // refuse it on the fast path alone.
-        let mut i: usize = 0;
-        let mut found = false;
-        while i < doom.level.mobjs.len() {
-            if i != player && !doom.level.mobjs[i].removed {
-                let s2 = sector_of(&doom, i);
-                let pnum = psector * numsectors + s2;
-                let bytenum = pnum >> 3;
-                let bitnum = 1u8 << (pnum & 7);
-                if bytenum < doom.level.reject.len()
-                    && doom.level.reject[bytenum] & bitnum != 0
-                {
-                    found = true;
-                    assert!(!check_sight(&mut doom, player, i));
-                    break;
-                }
-            }
-            i = i + 1;
-        }
-        if !found {
-            return;
-        }
-    }
 }

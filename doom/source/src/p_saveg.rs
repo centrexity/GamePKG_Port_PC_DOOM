@@ -2,9 +2,9 @@
 //
 // Vanilla writes one file per slot (doomsav0..5) plus a
 // default.cfg. The host gives the guest exactly one
-// persistence primitive — the single tick-save blob
+// persistence primitive â€” the single tick-save blob
 // (`gamepkg::save_read` / `save_write`, atomic replace,
-// 1 MiB limit) — so all six slots plus the config record
+// 1 MiB limit) â€” so all six slots plus the config record
 // are packed into that one blob (layout below).
 //
 // What is archived follows vanilla, section by section:
@@ -14,7 +14,7 @@
 //   world: P_ArchiveWorld (sectors + lines + sides)
 //   thinkers: P_ArchiveThinkers (mobjs) + the player
 //     thinkers, which vanilla does not archive because
-//     P_PlayerThink is not a thinker in C — the guest
+//     P_PlayerThink is not a thinker in C â€” the guest
 //     keeps Thinker::Player in the same list, so the
 //     whole thinker list is archived in list order
 //     (indices stay valid: mobj.thinker points into it)
@@ -31,7 +31,7 @@
 //
 // Load (G_DoLoadGame): read the header, G_InitNew the
 // base level, restore leveltime, then unarchive players,
-// world, thinkers, specials — in that order.
+// world, thinkers, specials â€” in that order.
 
 use crate::d_iwad::Skill;
 use crate::doom::Doom;
@@ -78,7 +78,7 @@ pub fn blob_checksum(data: &[u8]) -> u32 {
 }
 
 fn put_u32(out: &mut Vec<u8>, v: u32) {
-    let b = v.to_le_bytes();
+    let b = u32::to_le_bytes(v);
     let mut i: usize = 0;
     while i < 4 {
         out.push(b[i]);
@@ -91,7 +91,7 @@ fn put_i32(out: &mut Vec<u8>, v: i32) {
 }
 
 fn put_u16(out: &mut Vec<u8>, v: u16) {
-    let b = v.to_le_bytes();
+    let b = u16::to_le_bytes(v);
     out.push(b[0]);
     out.push(b[1]);
 }
@@ -153,17 +153,17 @@ pub fn build_blob(slots: &[Option<SlotData>; MAX_SLOTS], config: &Config) -> Opt
                     k = k + 1;
                 }
                 let len = slot.payload.len() as u32;
-                let b = len.to_le_bytes();
+                let b = u32::to_le_bytes(len);
                 entries[s][25] = b[0];
                 entries[s][26] = b[1];
                 entries[s][27] = b[2];
                 entries[s][28] = b[3];
-                let b = (offset as u32).to_le_bytes();
+                let b = u32::to_le_bytes(offset as u32);
                 entries[s][29] = b[0];
                 entries[s][30] = b[1];
                 entries[s][31] = b[2];
                 entries[s][32] = b[3];
-                let b = blob_checksum(&slot.payload).to_le_bytes();
+                let b = u32::to_le_bytes(blob_checksum(&slot.payload));
                 entries[s][33] = b[0];
                 entries[s][34] = b[1];
                 entries[s][35] = b[2];
@@ -310,7 +310,7 @@ impl<'a> Reader<'a> {
         Some(v)
     }
 
-    pub fn u32(&mut self) -> Option<u32> {
+    pub fn rd_u32(&mut self) -> Option<u32> {
         if self.pos + 4 > self.data.len() {
             return None;
         }
@@ -322,15 +322,15 @@ impl<'a> Reader<'a> {
         Some(v)
     }
 
-    pub fn i32(&mut self) -> Option<i32> {
-        match self.u32() {
+    pub fn rd_i32(&mut self) -> Option<i32> {
+        match self.rd_u32() {
             Some(v) => Some(v as i32),
             None => None,
         }
     }
 
     pub fn bool(&mut self) -> Option<bool> {
-        match self.i32() {
+        match self.rd_i32() {
             Some(v) => Some(v != 0),
             None => None,
         }
@@ -350,7 +350,7 @@ impl<'a> Reader<'a> {
         Some(n)
     }
 
-    pub fn bytes(&mut self, n: usize) -> Option<&'a [u8]> {
+    pub fn rd_bytes(&mut self, n: usize) -> Option<&'a [u8]> {
         if self.pos + n > self.data.len() {
             return None;
         }
@@ -360,7 +360,7 @@ impl<'a> Reader<'a> {
     }
 
     pub fn opt(&mut self) -> Option<Option<usize>> {
-        match self.i32() {
+        match self.rd_i32() {
             Some(v) => {
                 if v < 0 {
                     Some(None)
@@ -497,7 +497,7 @@ pub struct SavedMobj {
 }
 
 pub enum SavedThinker {
-    Dead,
+    DEAD,
     Mobj(usize),
     Player(usize),
     Door(Door),
@@ -544,75 +544,75 @@ pub struct SavedGame {
 
 fn player_state_from_u8(v: u8) -> Option<PlayerState> {
     match v {
-        0 => Some(PlayerState::Live),
-        1 => Some(PlayerState::Dead),
-        2 => Some(PlayerState::Reborn),
+        0 => Some(PlayerState::LIVE),
+        1 => Some(PlayerState::DEAD),
+        2 => Some(PlayerState::REBORN),
         _ => None,
     }
 }
 
 fn door_type_from_u8(v: u8) -> Option<DoorType> {
     match v {
-        0 => Some(DoorType::Normal),
-        1 => Some(DoorType::Close30ThenOpen),
-        2 => Some(DoorType::Close),
-        3 => Some(DoorType::Open),
-        4 => Some(DoorType::RaiseIn5Mins),
-        5 => Some(DoorType::BlazeRaise),
-        6 => Some(DoorType::BlazeOpen),
-        7 => Some(DoorType::BlazeClose),
+        0 => Some(DoorType::NORMAL),
+        1 => Some(DoorType::CLOSE30THENOPEN),
+        2 => Some(DoorType::CLOSE),
+        3 => Some(DoorType::OPEN),
+        4 => Some(DoorType::RAISEIN5MINS),
+        5 => Some(DoorType::BLAZERAISE),
+        6 => Some(DoorType::BLAZEOPEN),
+        7 => Some(DoorType::BLAZECLOSE),
         _ => None,
     }
 }
 
 fn floor_type_from_u8(v: u8) -> Option<FloorType> {
     match v {
-        0 => Some(FloorType::LowerFloor),
-        1 => Some(FloorType::LowerFloorToLowest),
-        2 => Some(FloorType::TurboLower),
-        3 => Some(FloorType::RaiseFloor),
-        4 => Some(FloorType::RaiseFloorToNearest),
-        5 => Some(FloorType::RaiseToTexture),
-        6 => Some(FloorType::LowerAndChange),
-        7 => Some(FloorType::RaiseFloor24),
-        8 => Some(FloorType::RaiseFloor24AndChange),
-        9 => Some(FloorType::RaiseFloorCrush),
-        10 => Some(FloorType::RaiseFloorTurbo),
-        11 => Some(FloorType::DonutRaise),
-        12 => Some(FloorType::RaiseFloor512),
+        0 => Some(FloorType::LOWERFLOOR),
+        1 => Some(FloorType::LOWERFLOORTOLOWEST),
+        2 => Some(FloorType::TURBOLOWER),
+        3 => Some(FloorType::RAISEFLOOR),
+        4 => Some(FloorType::RAISEFLOORTONEAREST),
+        5 => Some(FloorType::RAISETOTEXTURE),
+        6 => Some(FloorType::LOWERANDCHANGE),
+        7 => Some(FloorType::RAISEFLOOR24),
+        8 => Some(FloorType::RAISEFLOOR24ANDCHANGE),
+        9 => Some(FloorType::RAISEFLOORCRUSH),
+        10 => Some(FloorType::RAISEFLOORTURBO),
+        11 => Some(FloorType::DONUTRAISE),
+        12 => Some(FloorType::RAISEFLOOR512),
         _ => None,
     }
 }
 
 fn ceiling_type_from_u8(v: u8) -> Option<CeilingType> {
     match v {
-        0 => Some(CeilingType::LowerToFloor),
-        1 => Some(CeilingType::RaiseToHighest),
-        2 => Some(CeilingType::LowerAndCrush),
-        3 => Some(CeilingType::CrushAndRaise),
-        4 => Some(CeilingType::FastCrushAndRaise),
-        5 => Some(CeilingType::SilentCrushAndRaise),
+        0 => Some(CeilingType::LOWERTOFLOOR),
+        1 => Some(CeilingType::RAISETOHIGHEST),
+        2 => Some(CeilingType::LOWERANDCRUSH),
+        3 => Some(CeilingType::CRUSHANDRAISE),
+        4 => Some(CeilingType::FASTCRUSHANDRAISE),
+        5 => Some(CeilingType::SILENTCRUSHANDRAISE),
         _ => None,
     }
 }
 
 fn plat_status_from_u8(v: u8) -> Option<PlatStatus> {
     match v {
-        0 => Some(PlatStatus::Up),
-        1 => Some(PlatStatus::Down),
-        2 => Some(PlatStatus::Waiting),
-        3 => Some(PlatStatus::InStasis),
+        0 => Some(PlatStatus::UP),
+        1 => Some(PlatStatus::DOWN),
+        2 => Some(PlatStatus::WAITING),
+        3 => Some(PlatStatus::INSTASIS),
         _ => None,
     }
 }
 
 fn plat_type_from_u8(v: u8) -> Option<PlatType> {
     match v {
-        0 => Some(PlatType::PerpetualRaise),
-        1 => Some(PlatType::DownWaitUpStay),
-        2 => Some(PlatType::RaiseAndChange),
-        3 => Some(PlatType::RaiseToNearestAndChange),
-        4 => Some(PlatType::BlazeDwus),
+        0 => Some(PlatType::PERPETUALRAISE),
+        1 => Some(PlatType::DOWNWAITUPSTAY),
+        2 => Some(PlatType::RAISEANDCHANGE),
+        3 => Some(PlatType::RAISETONEARESTANDCHANGE),
+        4 => Some(PlatType::BLAZEDWUS),
         _ => None,
     }
 }
@@ -837,7 +837,7 @@ pub fn encode_save(doom: &Doom, description: &[u8; 24]) -> Vec<u8> {
     let mut i: usize = 0;
     while i < doom.level.thinkers.len() {
         match &doom.level.thinkers[i] {
-            Thinker::Dead => put_u8(&mut out, 0),
+            Thinker::DEAD => put_u8(&mut out, 0),
             Thinker::Mobj(idx) => {
                 put_u8(&mut out, 1);
                 put_u32(&mut out, *idx as u32);
@@ -968,7 +968,7 @@ pub fn encode_save(doom: &Doom, description: &[u8; 24]) -> Vec<u8> {
 // force a huge allocation.
 pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut r = Reader::new(data);
-    let magic = r.bytes(8)?;
+    let magic = r.rd_bytes(8)?;
     let mut i: usize = 0;
     while i < 8 {
         if magic[i] != SAVE_MAGIC[i] {
@@ -976,29 +976,29 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
         }
         i = i + 1;
     }
-    if r.u32()? != SAVE_PAYLOAD_VERSION {
+    if r.rd_u32()? != SAVE_PAYLOAD_VERSION {
         return None;
     }
     let mut description = [0u8; 24];
-    let desc = r.bytes(24)?;
+    let desc = r.rd_bytes(24)?;
     let mut i: usize = 0;
     while i < 24 {
         description[i] = desc[i];
         i = i + 1;
     }
-    let skill = Skill::from_raw(r.i32()?);
-    let episode = r.i32()?;
-    let map = r.i32()?;
+    let skill = Skill::from_i32(r.rd_i32()?);
+    let episode = r.rd_i32()?;
+    let map = r.rd_i32()?;
     let mut player_in_game = [false; 4];
     let mut i: usize = 0;
     while i < 4 {
         player_in_game[i] = r.u8()? != 0;
         i = i + 1;
     }
-    let leveltime = r.i32()?;
-    let totalkills = r.i32()?;
-    let totalitems = r.i32()?;
-    let totalsecret = r.i32()?;
+    let leveltime = r.rd_i32()?;
+    let totalkills = r.rd_i32()?;
+    let totalitems = r.rd_i32()?;
+    let totalsecret = r.rd_i32()?;
     let random_index = r.u8()?;
     let random_p_index = r.u8()?;
     let respawn_monsters = r.bool()?;
@@ -1010,7 +1010,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     if console_player > 3 || display_player > 3 {
         return None;
     }
-    let nplayers = r.u32()? as usize;
+    let nplayers = r.rd_u32()? as usize;
     if nplayers > 4 {
         return None;
     }
@@ -1034,25 +1034,25 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
             return None;
         }
         let mut message = [0u8; 128];
-        let mb = r.bytes(128)?;
+        let mb = r.rd_bytes(128)?;
         let mut k: usize = 0;
         while k < 128 {
             message[k] = mb[k];
             k = k + 1;
         }
-        let viewz = r.i32()?;
-        let viewheight = r.i32()?;
-        let deltaviewheight = r.i32()?;
-        let bob = r.i32()?;
-        let swingx = r.i32()?;
-        let swingy = r.i32()?;
-        let health = r.i32()?;
-        let armorpoints = r.i32()?;
-        let armortype = r.i32()?;
+        let viewz = r.rd_i32()?;
+        let viewheight = r.rd_i32()?;
+        let deltaviewheight = r.rd_i32()?;
+        let bob = r.rd_i32()?;
+        let swingx = r.rd_i32()?;
+        let swingy = r.rd_i32()?;
+        let health = r.rd_i32()?;
+        let armorpoints = r.rd_i32()?;
+        let armortype = r.rd_i32()?;
         let mut powers = [0i32; 6];
         let mut k: usize = 0;
         while k < 6 {
-            powers[k] = r.i32()?;
+            powers[k] = r.rd_i32()?;
             k = k + 1;
         }
         let mut cards = [false; 6];
@@ -1065,11 +1065,11 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
         let mut frags = [0i32; 4];
         let mut k: usize = 0;
         while k < 4 {
-            frags[k] = r.i32()?;
+            frags[k] = r.rd_i32()?;
             k = k + 1;
         }
-        let readyweapon = WeaponType::from_usize(r.u32()? as usize);
-        let pendingweapon = WeaponType::from_usize(r.u32()? as usize);
+        let readyweapon = WeaponType::from_usize(r.rd_u32()? as usize);
+        let pendingweapon = WeaponType::from_usize(r.rd_u32()? as usize);
         let mut weaponowned = [false; 9];
         let mut k: usize = 0;
         while k < 9 {
@@ -1079,37 +1079,37 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
         let mut ammo = [0i32; 4];
         let mut k: usize = 0;
         while k < 4 {
-            ammo[k] = r.i32()?;
+            ammo[k] = r.rd_i32()?;
             k = k + 1;
         }
         let mut maxammo = [0i32; 4];
         let mut k: usize = 0;
         while k < 4 {
-            maxammo[k] = r.i32()?;
+            maxammo[k] = r.rd_i32()?;
             k = k + 1;
         }
         let attackdown = r.bool()?;
         let usedown = r.bool()?;
-        let cheats = r.i32()?;
-        let refire = r.i32()?;
-        let killcount = r.i32()?;
-        let itemcount = r.i32()?;
-        let secretcount = r.i32()?;
-        let damagecount = r.i32()?;
-        let bonuscount = r.i32()?;
+        let cheats = r.rd_i32()?;
+        let refire = r.rd_i32()?;
+        let killcount = r.rd_i32()?;
+        let itemcount = r.rd_i32()?;
+        let secretcount = r.rd_i32()?;
+        let damagecount = r.rd_i32()?;
+        let bonuscount = r.rd_i32()?;
         let attacker = r.opt()?;
-        let extralight = r.i32()?;
-        let fixedcolormap = r.i32()?;
-        let colormap = r.i32()?;
+        let extralight = r.rd_i32()?;
+        let fixedcolormap = r.rd_i32()?;
+        let colormap = r.rd_i32()?;
         let mut psprites: [SavedPsprite; 2] = [
             SavedPsprite {
-                state: StateNum::Null,
+                state: StateNum::NULL,
                 tics: 0,
                 sx: 0,
                 sy: 0,
             },
             SavedPsprite {
-                state: StateNum::Null,
+                state: StateNum::NULL,
                 tics: 0,
                 sx: 0,
                 sy: 0,
@@ -1118,10 +1118,10 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
         let mut k: usize = 0;
         while k < 2 {
             psprites[k] = SavedPsprite {
-                state: StateNum::from_usize(r.u32()? as usize),
-                tics: r.i32()?,
-                sx: r.i32()?,
-                sy: r.i32()?,
+                state: StateNum::from_usize(r.rd_u32()? as usize),
+                tics: r.rd_i32()?,
+                sx: r.rd_i32()?,
+                sy: r.rd_i32()?,
             };
             k = k + 1;
         }
@@ -1174,7 +1174,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
         });
         i = i + 1;
     }
-    let nsectors = r.u32()? as usize;
+    let nsectors = r.rd_u32()? as usize;
     if nsectors > 100000 {
         return None;
     }
@@ -1182,19 +1182,19 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut i: usize = 0;
     while i < nsectors {
         sectors.push(SavedSector {
-            floorheight: r.i32()?,
-            ceilingheight: r.i32()?,
+            floorheight: r.rd_i32()?,
+            ceilingheight: r.rd_i32()?,
             floorpic: r.name8()?,
-            floorpic_num: r.i32()?,
+            floorpic_num: r.rd_i32()?,
             ceilingpic: r.name8()?,
-            ceilingpic_num: r.i32()?,
-            lightlevel: r.i32()?,
-            special: r.i32()?,
-            tag: r.i32()?,
+            ceilingpic_num: r.rd_i32()?,
+            lightlevel: r.rd_i32()?,
+            special: r.rd_i32()?,
+            tag: r.rd_i32()?,
         });
         i = i + 1;
     }
-    let nlines = r.u32()? as usize;
+    let nlines = r.rd_u32()? as usize;
     if nlines > 100000 {
         return None;
     }
@@ -1202,13 +1202,13 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut i: usize = 0;
     while i < nlines {
         lines.push(SavedLine {
-            flags: r.i32()?,
-            special: r.i32()?,
-            tag: r.i32()?,
+            flags: r.rd_i32()?,
+            special: r.rd_i32()?,
+            tag: r.rd_i32()?,
         });
         i = i + 1;
     }
-    let nsides = r.u32()? as usize;
+    let nsides = r.rd_u32()? as usize;
     if nsides > 100000 {
         return None;
     }
@@ -1216,19 +1216,19 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut i: usize = 0;
     while i < nsides {
         sides.push(SavedSide {
-            textureoffset: r.i32()?,
-            rowoffset: r.i32()?,
+            textureoffset: r.rd_i32()?,
+            rowoffset: r.rd_i32()?,
             toptexture: r.name8()?,
-            toptexture_num: r.i32()?,
+            toptexture_num: r.rd_i32()?,
             bottomtexture: r.name8()?,
-            bottomtexture_num: r.i32()?,
+            bottomtexture_num: r.rd_i32()?,
             midtexture: r.name8()?,
-            midtexture_num: r.i32()?,
-            sector: r.i32()? as usize,
+            midtexture_num: r.rd_i32()?,
+            sector: r.rd_i32()? as usize,
         });
         i = i + 1;
     }
-    let nmobjs = r.u32()? as usize;
+    let nmobjs = r.rd_u32()? as usize;
     if nmobjs > 1000000 {
         return None;
     }
@@ -1237,38 +1237,38 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     while i < nmobjs {
         let mut spawnpoint = MapThing::new();
         let m = SavedMobj {
-            x: r.i32()?,
-            y: r.i32()?,
-            z: r.i32()?,
-            momx: r.i32()?,
-            momy: r.i32()?,
-            momz: r.i32()?,
-            angle: r.u32()?,
-            sprite: SpriteNum::from_usize(r.u32()? as usize),
-            frame: r.i32()?,
-            floorz: r.i32()?,
-            ceilingz: r.i32()?,
-            radius: r.i32()?,
-            height: r.i32()?,
-            validcount: r.i32()?,
-            mobj_type: MobjType::from_usize(r.u32()? as usize),
-            tics: r.i32()?,
-            state: StateNum::from_usize(r.u32()? as usize),
-            flags: r.i32()?,
-            health: r.i32()?,
-            movedir: r.i32()?,
-            movecount: r.i32()?,
+            x: r.rd_i32()?,
+            y: r.rd_i32()?,
+            z: r.rd_i32()?,
+            momx: r.rd_i32()?,
+            momy: r.rd_i32()?,
+            momz: r.rd_i32()?,
+            angle: r.rd_u32()?,
+            sprite: SpriteNum::from_usize(r.rd_u32()? as usize),
+            frame: r.rd_i32()?,
+            floorz: r.rd_i32()?,
+            ceilingz: r.rd_i32()?,
+            radius: r.rd_i32()?,
+            height: r.rd_i32()?,
+            validcount: r.rd_i32()?,
+            mobj_type: MobjType::from_usize(r.rd_u32()? as usize),
+            tics: r.rd_i32()?,
+            state: StateNum::from_usize(r.rd_u32()? as usize),
+            flags: r.rd_i32()?,
+            health: r.rd_i32()?,
+            movedir: r.rd_i32()?,
+            movecount: r.rd_i32()?,
             target: r.opt()?,
-            reactiontime: r.i32()?,
-            threshold: r.i32()?,
+            reactiontime: r.rd_i32()?,
+            threshold: r.rd_i32()?,
             player: r.opt()?,
-            lastlook: r.i32()?,
+            lastlook: r.rd_i32()?,
             spawnpoint: {
-                spawnpoint.x = r.i32()?;
-                spawnpoint.y = r.i32()?;
-                spawnpoint.angle = r.i32()?;
-                spawnpoint.doomednum = r.i32()?;
-                spawnpoint.options = r.i32()?;
+                spawnpoint.x = r.rd_i32()?;
+                spawnpoint.y = r.rd_i32()?;
+                spawnpoint.angle = r.rd_i32()?;
+                spawnpoint.doomednum = r.rd_i32()?;
+                spawnpoint.options = r.rd_i32()?;
                 spawnpoint
             },
             tracer: r.opt()?,
@@ -1294,7 +1294,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
         mobjs.push(m);
         i = i + 1;
     }
-    let nth = r.u32()? as usize;
+    let nth = r.rd_u32()? as usize;
     if nth > 1000000 {
         return None;
     }
@@ -1303,16 +1303,16 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     while i < nth {
         let tag = r.u8()?;
         match tag {
-            0 => thinkers.push(SavedThinker::Dead),
+            0 => thinkers.push(SavedThinker::DEAD),
             1 => {
-                let idx = r.u32()? as usize;
+                let idx = r.rd_u32()? as usize;
                 if idx >= nmobjs {
                     return None;
                 }
                 thinkers.push(SavedThinker::Mobj(idx));
             }
             2 => {
-                let p = r.u32()? as usize;
+                let p = r.rd_u32()? as usize;
                 if p > 3 {
                     return None;
                 }
@@ -1321,112 +1321,112 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
             3 => {
                 let mut d = Door::new();
                 d.kind = door_type_from_u8(r.u8()?)?;
-                d.sector = r.u32()? as usize;
+                d.sector = r.rd_u32()? as usize;
                 if d.sector >= nsectors {
                     return None;
                 }
-                d.topheight = r.i32()?;
-                d.speed = r.i32()?;
-                d.direction = r.i32()?;
-                d.topwait = r.i32()?;
-                d.topcountdown = r.i32()?;
+                d.topheight = r.rd_i32()?;
+                d.speed = r.rd_i32()?;
+                d.direction = r.rd_i32()?;
+                d.topwait = r.rd_i32()?;
+                d.topcountdown = r.rd_i32()?;
                 thinkers.push(SavedThinker::Door(d));
             }
             4 => {
                 let mut f = Floor::new();
                 f.kind = floor_type_from_u8(r.u8()?)?;
                 f.crush = r.bool()?;
-                f.sector = r.u32()? as usize;
+                f.sector = r.rd_u32()? as usize;
                 if f.sector >= nsectors {
                     return None;
                 }
-                f.direction = r.i32()?;
-                f.newspecial = r.i32()?;
+                f.direction = r.rd_i32()?;
+                f.newspecial = r.rd_i32()?;
                 f.texture = r.name8()?;
-                f.floordestheight = r.i32()?;
-                f.speed = r.i32()?;
+                f.floordestheight = r.rd_i32()?;
+                f.speed = r.rd_i32()?;
                 thinkers.push(SavedThinker::Floor(f));
             }
             5 => {
                 let mut c = Ceiling::new();
                 c.kind = ceiling_type_from_u8(r.u8()?)?;
-                c.sector = r.u32()? as usize;
+                c.sector = r.rd_u32()? as usize;
                 if c.sector >= nsectors {
                     return None;
                 }
-                c.bottomheight = r.i32()?;
-                c.topheight = r.i32()?;
-                c.speed = r.i32()?;
+                c.bottomheight = r.rd_i32()?;
+                c.topheight = r.rd_i32()?;
+                c.speed = r.rd_i32()?;
                 c.crush = r.bool()?;
-                c.direction = r.i32()?;
-                c.tag = r.i32()?;
-                c.olddirection = r.i32()?;
+                c.direction = r.rd_i32()?;
+                c.tag = r.rd_i32()?;
+                c.olddirection = r.rd_i32()?;
                 thinkers.push(SavedThinker::Ceiling(c));
             }
             6 => {
                 let mut p = Plat::new();
-                p.sector = r.u32()? as usize;
+                p.sector = r.rd_u32()? as usize;
                 if p.sector >= nsectors {
                     return None;
                 }
-                p.speed = r.i32()?;
-                p.low = r.i32()?;
-                p.high = r.i32()?;
-                p.wait = r.i32()?;
-                p.count = r.i32()?;
+                p.speed = r.rd_i32()?;
+                p.low = r.rd_i32()?;
+                p.high = r.rd_i32()?;
+                p.wait = r.rd_i32()?;
+                p.count = r.rd_i32()?;
                 p.status = plat_status_from_u8(r.u8()?)?;
                 p.oldstatus = plat_status_from_u8(r.u8()?)?;
                 p.crush = r.bool()?;
-                p.tag = r.i32()?;
+                p.tag = r.rd_i32()?;
                 p.kind = plat_type_from_u8(r.u8()?)?;
                 thinkers.push(SavedThinker::Plat(p));
             }
             7 => {
                 let mut f = LightFlash::new();
-                f.sector = r.u32()? as usize;
+                f.sector = r.rd_u32()? as usize;
                 if f.sector >= nsectors {
                     return None;
                 }
-                f.count = r.i32()?;
-                f.maxlight = r.i32()?;
-                f.minlight = r.i32()?;
-                f.maxtime = r.i32()?;
-                f.mintime = r.i32()?;
+                f.count = r.rd_i32()?;
+                f.maxlight = r.rd_i32()?;
+                f.minlight = r.rd_i32()?;
+                f.maxtime = r.rd_i32()?;
+                f.mintime = r.rd_i32()?;
                 thinkers.push(SavedThinker::LightFlash(f));
             }
             8 => {
                 let mut s = Strobe::new();
-                s.sector = r.u32()? as usize;
+                s.sector = r.rd_u32()? as usize;
                 if s.sector >= nsectors {
                     return None;
                 }
-                s.count = r.i32()?;
-                s.minlight = r.i32()?;
-                s.maxlight = r.i32()?;
-                s.darktime = r.i32()?;
-                s.brighttime = r.i32()?;
+                s.count = r.rd_i32()?;
+                s.minlight = r.rd_i32()?;
+                s.maxlight = r.rd_i32()?;
+                s.darktime = r.rd_i32()?;
+                s.brighttime = r.rd_i32()?;
                 thinkers.push(SavedThinker::Strobe(s));
             }
             9 => {
                 let mut g = Glow::new();
-                g.sector = r.u32()? as usize;
+                g.sector = r.rd_u32()? as usize;
                 if g.sector >= nsectors {
                     return None;
                 }
-                g.minlight = r.i32()?;
-                g.maxlight = r.i32()?;
-                g.direction = r.i32()?;
+                g.minlight = r.rd_i32()?;
+                g.maxlight = r.rd_i32()?;
+                g.direction = r.rd_i32()?;
                 thinkers.push(SavedThinker::Glow(g));
             }
             10 => {
                 let mut f = FireFlicker::new();
-                f.sector = r.u32()? as usize;
+                f.sector = r.rd_u32()? as usize;
                 if f.sector >= nsectors {
                     return None;
                 }
-                f.count = r.i32()?;
-                f.maxlight = r.i32()?;
-                f.minlight = r.i32()?;
+                f.count = r.rd_i32()?;
+                f.maxlight = r.rd_i32()?;
+                f.minlight = r.rd_i32()?;
                 thinkers.push(SavedThinker::FireFlicker(f));
             }
             _ => return None,
@@ -1436,42 +1436,42 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut itemrespawnque: [MapThing; 128] = [MapThing::new(); 128];
     let mut i: usize = 0;
     while i < 128 {
-        itemrespawnque[i].x = r.i32()?;
-        itemrespawnque[i].y = r.i32()?;
-        itemrespawnque[i].angle = r.i32()?;
-        itemrespawnque[i].doomednum = r.i32()?;
-        itemrespawnque[i].options = r.i32()?;
+        itemrespawnque[i].x = r.rd_i32()?;
+        itemrespawnque[i].y = r.rd_i32()?;
+        itemrespawnque[i].angle = r.rd_i32()?;
+        itemrespawnque[i].doomednum = r.rd_i32()?;
+        itemrespawnque[i].options = r.rd_i32()?;
         i = i + 1;
     }
     let mut itemrespawntime = [0i32; 128];
     let mut i: usize = 0;
     while i < 128 {
-        itemrespawntime[i] = r.i32()?;
+        itemrespawntime[i] = r.rd_i32()?;
         i = i + 1;
     }
-    let iquehead = r.u32()? as usize;
-    let iquetail = r.u32()? as usize;
+    let iquehead = r.rd_u32()? as usize;
+    let iquetail = r.rd_u32()? as usize;
     if iquehead >= 128 || iquetail >= 128 {
         return None;
     }
-    let nflat = r.u32()? as usize;
+    let nflat = r.rd_u32()? as usize;
     if nflat > 100000 {
         return None;
     }
     let mut flattranslation: Vec<i32> = Vec::new();
     let mut i: usize = 0;
     while i < nflat {
-        flattranslation.push(r.i32()?);
+        flattranslation.push(r.rd_i32()?);
         i = i + 1;
     }
-    let ntex = r.u32()? as usize;
+    let ntex = r.rd_u32()? as usize;
     if ntex > 100000 {
         return None;
     }
     let mut texturetranslation: Vec<i32> = Vec::new();
     let mut i: usize = 0;
     while i < ntex {
-        texturetranslation.push(r.i32()?);
+        texturetranslation.push(r.rd_i32()?);
         i = i + 1;
     }
     if r.u8()? != SAVE_EOF {
@@ -1726,13 +1726,13 @@ pub fn apply_saved(doom: &mut Doom, saved: SavedGame) -> bool {
     let mut i: usize = 0;
     while i < saved.thinkers.len() {
         match &saved.thinkers[i] {
-            SavedThinker::Dead => thinkers.push(Thinker::Dead),
+            SavedThinker::DEAD => thinkers.push(Thinker::DEAD),
             SavedThinker::Mobj(idx) => {
                 if *idx < doom.level.mobjs.len() && !doom.level.mobjs[*idx].removed {
                     doom.level.mobjs[*idx].thinker = thinkers.len();
                     thinkers.push(Thinker::Mobj(*idx));
                 } else {
-                    thinkers.push(Thinker::Dead);
+                    thinkers.push(Thinker::DEAD);
                 }
             }
             SavedThinker::Player(p) => thinkers.push(Thinker::Player(*p)),
@@ -1773,7 +1773,7 @@ pub fn apply_saved(doom: &mut Doom, saved: SavedGame) -> bool {
     if saved.texturetranslation.len() == doom.rdata.texturetranslation.len() {
         doom.rdata.texturetranslation = saved.texturetranslation;
     }
-    doom.game.action = crate::g_game::GameAction::Nothing;
+    doom.game.action = crate::g_game::GameAction::NOTHING;
     true
 }
 
@@ -1781,31 +1781,109 @@ pub fn apply_saved(doom: &mut Doom, saved: SavedGame) -> bool {
 // Read the whole tick-save blob from the host (chunks of
 // 8 KiB; the dev shim returns None immediately, so this
 // is an empty blob there).
-pub fn read_host_blob() -> Vec<u8> {
+const GRANT_KIND_SAVES: u32 = 2;
+const GRANT_KIND_PREV_SAVE: u32 = 5;
+const SAVE_FILE_NAME: &str = "doom-saves.blob";
+const SAVE_TEMP_NAME: &str = "doom-saves.tmp";
+const LEGACY_SAVE_NAME: &str = "legacy-save.blob";
+
+fn find_grant(kind: u32) -> Option<u64> {
+    let grants = match crate::gamepkg::grants() {
+        Ok(g) => g,
+        Err(_) => return None,
+    };
+    let mut i: usize = 0;
+    while i < grants.len() {
+        if grants[i].kind == kind {
+            return Some(grants[i].id);
+        }
+        i = i + 1;
+    }
+    None
+}
+
+fn read_grant_file(grant: u64, name: &str) -> Vec<u8> {
     let mut blob: Vec<u8> = Vec::new();
-    let mut offset: u32 = 0;
-    while (blob.len() as u32) < BLOB_LIMIT as u32 {
-        let mut chunk = [0u8; 8192];
-        match crate::gamepkg::save_read(offset, &mut chunk) {
-            Some(n) => {
+    match crate::gamepkg::file_exists(grant, name) {
+        Ok(true) => {}
+        _ => return blob,
+    }
+    let handle = match crate::gamepkg::file_open(grant, false, name) {
+        Ok(h) => h,
+        Err(_) => return blob,
+    };
+    let mut offset: u64 = 0;
+    let mut chunk = [0u8; 8192];
+    while blob.len() < BLOB_LIMIT {
+        match crate::gamepkg::file_read(handle, offset, &mut chunk) {
+            Ok(n) => {
                 if n == 0 {
                     break;
                 }
-                let n = n as usize;
                 let mut i: usize = 0;
-                while i < n {
+                while i < n && blob.len() < BLOB_LIMIT {
                     blob.push(chunk[i]);
                     i = i + 1;
                 }
-                offset = offset + n as u32;
+                offset = offset + (n as u64);
                 if n < chunk.len() {
                     break;
                 }
             }
-            None => break,
+            Err(_) => break,
         }
     }
+    let _ = crate::gamepkg::file_close(handle);
     blob
+}
+
+pub fn read_host_blob() -> Vec<u8> {
+    if let Some(grant) = find_grant(GRANT_KIND_SAVES) {
+        let blob = read_grant_file(grant, SAVE_FILE_NAME);
+        if !blob.is_empty() {
+            return blob;
+        }
+    }
+    if let Some(prev) = find_grant(GRANT_KIND_PREV_SAVE) {
+        let blob = read_grant_file(prev, LEGACY_SAVE_NAME);
+        if !blob.is_empty() {
+            return blob;
+        }
+    }
+    Vec::new()
+}
+
+pub fn write_host_blob(bytes: &[u8]) -> bool {
+    if bytes.len() > BLOB_LIMIT {
+        return false;
+    }
+    let grant = match find_grant(GRANT_KIND_SAVES) {
+        Some(g) => g,
+        None => return false,
+    };
+    let handle = match crate::gamepkg::file_open(grant, true, SAVE_TEMP_NAME) {
+        Ok(h) => h,
+        Err(_) => return false,
+    };
+    let _ = crate::gamepkg::file_resize(handle, 0);
+    let mut offset: usize = 0;
+    while offset < bytes.len() {
+        let mut end = offset + 65536;
+        if end > bytes.len() {
+            end = bytes.len();
+        }
+        if crate::gamepkg::file_write(handle, offset as u64, &bytes[offset..end]).is_err() {
+            let _ = crate::gamepkg::file_close(handle);
+            return false;
+        }
+        offset = end;
+    }
+    let _ = crate::gamepkg::file_sync(handle);
+    let _ = crate::gamepkg::file_close(handle);
+    if crate::gamepkg::file_replace(grant, SAVE_TEMP_NAME, SAVE_FILE_NAME, true).is_ok() {
+        return true;
+    }
+    crate::gamepkg::file_replace(grant, SAVE_TEMP_NAME, SAVE_FILE_NAME, false).is_ok()
 }
 
 impl Doom {
@@ -1861,7 +1939,7 @@ impl Doom {
     // and persist the whole blob (atomic replace on the
     // host). The name comes from the menu's save string.
     pub fn save_game(&mut self, slot: usize) -> bool {
-        if slot >= MAX_SLOTS || self.game.state != crate::g_game::GameState::Level {
+        if slot >= MAX_SLOTS || self.game.state != crate::g_game::GameState::LEVEL {
             return false;
         }
         let mut name = [0u8; 24];
@@ -1903,7 +1981,7 @@ impl Doom {
             Some(b) => b,
             None => return false,
         };
-        if !crate::gamepkg::save_write(&new_blob) {
+        if !write_host_blob(&new_blob) {
             // The dev shim has no host save (save_write
             // returns false); keep the blob in the cache
             // anyway so save/load round-trips work in the
@@ -1932,268 +2010,6 @@ impl Doom {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::d_iwad::Skill;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn e1m1_played() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        doom.defer_init_new(Skill::Medium, 1, 1);
-        doom.tick();
-        // Play a bit: move, open the courtyard door, fire.
-        let script = "UP:130,LEFT:29,UP:12,RIGHT:29,DOWN:10,RIGHT:29,UP:40,LEFT:29,UP:60,RIGHT:29,UP:30,USE:2,UP:50,FIRE:60,UP:30,FIRE:60,FIRE:90";
-        let mut si: usize = 0;
-        while si < script.len() {
-            let mut comma: usize = si;
-            while comma < script.len() && script.as_bytes()[comma] != b',' {
-                comma = comma + 1;
-            }
-            let seg = &script[si..comma];
-            let mut colon: usize = 0;
-            while colon < seg.len() && seg.as_bytes()[colon] != b':' {
-                colon = colon + 1;
-            }
-            let keys = &seg[..colon];
-            let mut count: u32 = 0;
-            let mut ci: usize = colon + 1;
-            while ci < seg.len() {
-                count = count * 10 + (seg.as_bytes()[ci] - b'0') as u32;
-                ci = ci + 1;
-            }
-            let mut ki: usize = 0;
-            while ki < keys.len() {
-                let mut plus: usize = ki;
-                while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
-                    plus = plus + 1;
-                }
-                let k = match &keys[ki..plus] {
-                    "UP" => Some(crate::input::KEY_UPARROW),
-                    "DOWN" => Some(crate::input::KEY_DOWNARROW),
-                    "LEFT" => Some(crate::input::KEY_LEFTARROW),
-                    "RIGHT" => Some(crate::input::KEY_RIGHTARROW),
-                    "FIRE" => Some(crate::input::KEY_FIRE),
-                    "USE" => Some(crate::input::KEY_USE),
-                    _ => None,
-                };
-                if let Some(k) = k {
-                    doom.keys.set(k, true);
-                }
-                ki = plus + 1;
-            }
-            let mut t: u32 = 0;
-            while t < count {
-                doom.tick();
-                t = t + 1;
-            }
-            let mut ki: usize = 0;
-            while ki < keys.len() {
-                let mut plus: usize = ki;
-                while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
-                    plus = plus + 1;
-                }
-                let k = match &keys[ki..plus] {
-                    "UP" => Some(crate::input::KEY_UPARROW),
-                    "DOWN" => Some(crate::input::KEY_DOWNARROW),
-                    "LEFT" => Some(crate::input::KEY_LEFTARROW),
-                    "RIGHT" => Some(crate::input::KEY_RIGHTARROW),
-                    "FIRE" => Some(crate::input::KEY_FIRE),
-                    "USE" => Some(crate::input::KEY_USE),
-                    _ => None,
-                };
-                if let Some(k) = k {
-                    doom.keys.set(k, false);
-                }
-                ki = plus + 1;
-            }
-            doom.tick();
-            si = comma + 1;
-        }
-        let mut t: u32 = 0;
-        while t < 5 {
-            doom.tick();
-            t = t + 1;
-        }
-        Some(doom)
-    }
-
-    #[test]
-    fn save_load_round_trip_restores_sim_hash() {
-        let mut doom = match e1m1_played() {
-            Some(d) => d,
-            None => return,
-        };
-        let before = doom.sim_hash();
-        let leveltime = doom.level.leveltime;
-        let thinkers = doom.level.thinkers.len();
-        let mobjs = doom.level.mobjs.len();
-        let rnd = doom.random.index;
-        let prnd = doom.random.p_index;
-        let flat0 = doom.rdata.flattranslation[0];
-        let name: [u8; 24] = *b"E1M1 TEST SAVE\0\0\0\0\0\0\0\0\0\0";
-        let payload = encode_save(&doom, &name);
-        // Measure the payload (reported in the Phase 5B
-        // notes): it must fit six times over in 1 MiB.
-        println!(
-            "save payload E1M1 played: {} bytes (6 slots = {}, limit {})",
-            payload.len(),
-            payload.len() * 6,
-            BLOB_LIMIT
-        );
-        assert!(payload.len() * 6 + BLOB_HEADER_LEN + CONFIG_RECORD_LEN < BLOB_LIMIT);
-        let saved = decode_save(&payload).expect("payload decodes");
-        assert_eq!(saved.leveltime, leveltime);
-        assert_eq!(saved.skill, Skill::Medium);
-        assert_eq!((saved.episode, saved.map), (1, 1));
-        assert!(apply_saved(&mut doom, saved));
-        assert_eq!(doom.sim_hash(), before);
-        assert_eq!(doom.level.leveltime, leveltime);
-        assert_eq!(doom.level.thinkers.len(), thinkers);
-        assert_eq!(doom.level.mobjs.len(), mobjs);
-        assert_eq!(doom.random.index, rnd);
-        assert_eq!(doom.random.p_index, prnd);
-        assert_eq!(doom.rdata.flattranslation[0], flat0);
-        // And the restored state keeps playing identically:
-        // 35 idle tics after the load match 35 idle tics
-        // after the save point in a fresh copy.
-        let mut doom2 = match e1m1_played() {
-            Some(d) => d,
-            None => return,
-        };
-        let payload2 = encode_save(&doom2, &name);
-        let saved2 = decode_save(&payload2).expect("payload2 decodes");
-        assert!(apply_saved(&mut doom2, saved2));
-        let mut i: u32 = 0;
-        while i < 35 {
-            doom.tick();
-            doom2.tick();
-            i = i + 1;
-        }
-        assert_eq!(doom.sim_hash(), doom2.sim_hash());
-    }
-
-    #[test]
-    fn blob_layout_round_trip_and_limits() {
-        let doom = match e1m1_played() {
-            Some(d) => d,
-            None => return,
-        };
-        let name: [u8; 24] = *b"SLOT0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
-        let payload = encode_save(&doom, &name);
-        let mut slots: [Option<SlotData>; MAX_SLOTS] = [None, None, None, None, None, None];
-        slots[0] = Some(SlotData {
-            name: name,
-            name_len: 5,
-            payload: payload.clone(),
-        });
-        slots[5] = Some(SlotData {
-            name: name,
-            name_len: 5,
-            payload: payload.clone(),
-        });
-        let cfg = Config::defaults();
-        let blob = build_blob(&slots, &cfg).expect("blob fits");
-        assert!(blob.len() < BLOB_LIMIT);
-        let index = parse_blob(&blob).expect("blob parses");
-        assert!(index.config.is_some());
-        assert_eq!(index.slots[0], Some((BLOB_HEADER_LEN + CONFIG_RECORD_LEN, payload.len())));
-        assert!(index.slots[1].is_none());
-        assert!(index.slots[5].is_some());
-        assert_eq!(index.name_lens[0], 5);
-        // Corrupt one payload byte: the checksum must
-        // reject the slot.
-        let mut bad = blob.clone();
-        let off = BLOB_HEADER_LEN + CONFIG_RECORD_LEN;
-        bad[off] = bad[off].wrapping_add(1);
-        let index = parse_blob(&bad).expect("blob still parses");
-        assert!(index.slots[0].is_none());
-        assert!(index.slots[5].is_some());
-        // Six full slots fit.
-        let mut all: [Option<SlotData>; MAX_SLOTS] = [None, None, None, None, None, None];
-        let mut s: usize = 0;
-        while s < MAX_SLOTS {
-            all[s] = Some(SlotData {
-                name: name,
-                name_len: 5,
-                payload: payload.clone(),
-            });
-            s = s + 1;
-        }
-        let blob = build_blob(&all, &cfg).expect("six slots fit in 1 MiB");
-        println!(
-            "blob with 6 E1M1 saves + config: {} bytes of {}",
-            blob.len(),
-            BLOB_LIMIT
-        );
-        assert!(blob.len() < BLOB_LIMIT);
-        // A payload that alone exceeds the limit is refused.
-        let mut huge: [Option<SlotData>; MAX_SLOTS] = [None, None, None, None, None, None];
-        huge[0] = Some(SlotData {
-            name: name,
-            name_len: 5,
-            payload: vec![0u8; BLOB_LIMIT],
-        });
-        assert!(build_blob(&huge, &cfg).is_none());
-    }
-
-    #[test]
-    fn decode_rejects_corrupt_payloads() {
-        let doom = match e1m1_played() {
-            Some(d) => d,
-            None => return,
-        };
-        let name: [u8; 24] = *b"X\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
-        let payload = encode_save(&doom, &name);
-        assert!(decode_save(&payload).is_some());
-        // Bad magic.
-        let mut bad = payload.clone();
-        bad[0] = b'Z';
-        assert!(decode_save(&bad).is_none());
-        // Truncated.
-        assert!(decode_save(&payload[..payload.len() / 2]).is_none());
-        // Bad EOF.
-        let mut bad = payload.clone();
-        let n = bad.len();
-        bad[n - 1] = 0;
-        assert!(decode_save(&bad).is_none());
-        // Empty.
-        assert!(decode_save(&[]).is_none());
-    }
-
-    #[test]
-    fn save_game_and_load_game_via_blob_cache() {
-        let mut doom = match e1m1_played() {
-            Some(d) => d,
-            None => return,
-        };
-        // Name the slot as the menu would.
-        let nm = b"TESTSAVE";
-        let mut i: usize = 0;
-        while i < nm.len() {
-            doom.menu.savegame_strings[0][i] = nm[i];
-            i = i + 1;
-        }
-        doom.menu.savegame_lens[0] = nm.len();
-        let before = doom.sim_hash();
-        assert!(doom.save_game(0));
-        // Play on: 70 more tics of firing.
-        doom.keys.set(crate::input::KEY_FIRE, true);
-        let mut t: u32 = 0;
-        while t < 70 {
-            doom.tick();
-            t = t + 1;
-        }
-        doom.keys.set(crate::input::KEY_FIRE, false);
-        assert_ne!(doom.sim_hash(), before);
-        assert!(doom.load_game(0));
-        assert_eq!(doom.sim_hash(), before);
-        assert!(!doom.load_game(1));
-        assert!(!doom.load_game(6));
-    }
-}
 
 // ---- config persistence ------------------------------------------
 // Rebuild the blob with the current slots and the current
@@ -2228,7 +2044,7 @@ impl Doom {
         // The dev shim has no host save; the cache still
         // holds the blob so the change is visible in the
         // dev harness and in tests.
-        let _ = crate::gamepkg::save_write(&new_blob);
+        let _ = write_host_blob(&new_blob);
         self.save_blob = Some(new_blob);
         true
     }

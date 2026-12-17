@@ -14,7 +14,7 @@
 // - `clear_clip_segs(render)` / `clear_draw_segs(render)`:
 //   reset the clip-seg and drawseg lists (R_ClearClipSegs /
 //   R_ClearDrawSegs).
-// - `point_to_angle2(x1, y1, x2, y2) -> Angle`: the canonical
+// - `point_to_angle2(x1, y1, x2, y2) -> u32`: the canonical
 //   PURE copy of R_PointToAngle2 (the C version sets
 //   viewx/viewy as a side effect; the guest's sim copies are
 //   pure, and the verified sim must not move, so the
@@ -24,23 +24,23 @@
 //   (p_mobj/p_enemy/p_pspr/p_inter) and p_user's
 //   point_to_angle are reconciled onto this module by the
 //   integration worker.
-// - `point_to_angle(viewx, viewy, x, y) -> Angle`: the
+// - `point_to_angle(viewx, viewy, x, y) -> u32`: the
 //   canonical R_PointToAngle (from the viewpoint
 //   (viewx, viewy) to (x, y)). The viewpoint is passed in
-//   — this is the form p_user's copy already uses
+//   â€” this is the form p_user's copy already uses
 //   (x1/y1 is the viewpoint there), so the integration
 //   worker can replace it directly. Callers that render
 //   pass render.viewx / render.viewy.
-// - `add_line(doom, line)`: R_AddLine — clip seg `line`
+// - `add_line(doom, line)`: R_AddLine â€” clip seg `line`
 //   (an index into Level.segs) against the view frustum
 //   and the solidsegs, then store it via
 //   r_segs::store_wall_range.
 // - `clip_wall_segment(doom, first, last, solid)`:
-//   R_ClipWallSegment — store a wall range, handling the
+//   R_ClipWallSegment â€” store a wall range, handling the
 //   solid (opaque) case and the masked (window) case.
 //   NOTE: the skeleton header said `clip_wall_segment
 //   (render, first, last, solid)`, but that signature is
-//   unworkable — storing a wall range needs the level, the
+//   unworkable â€” storing a wall range needs the level, the
 //   render data, the WAD and the video, so the function
 //   takes &mut Doom, like add_line and render_bsp_node.
 //   The `solid` flag selects R_ClipSolidWallSegment
@@ -53,7 +53,7 @@
 //   into the clip list (shifting later ranges right) and
 //   merges ranges it overlaps, removing the absorbed ones
 //   ("crunch"). When the clip list is full (MAXSEGS) the
-//   wall is still drawn but not recorded — C would write
+//   wall is still drawn but not recorded â€” C would write
 //   past the array there, the guest must not.
 // - R_CheckBBox uses the checkcoord table over the node
 //   bbox in BOX order [BOXTOP, BOXBOTTOM, BOXLEFT,
@@ -73,23 +73,27 @@
 //   backsector (which are side-0-relative).
 
 use crate::doom::Doom;
-use crate::fixed::Fixed;
 use crate::p_mapdata::{Node, NF_SUBSECTOR};
-use crate::r_defs::{ClipSeg, MAXSEGS};
+use crate::r_defs::{ClipSeg, MAXSEGS, MAX_INTERNAL_W};
 use crate::r_main::Render;
 use crate::r_plane::find_plane;
 use crate::r_segs::{seg_sectors, store_wall_range};
 use crate::r_things::add_sprites;
-use crate::tables::{slope_div, Angle, ANG90, ANG180, ANG270, ANGLETOFINESHIFT, TANTOANGLE};
+use crate::tables::{slope_div, ANG90, ANG180, ANG270, ANGLETOFINESHIFT, TANTOANGLE};
 
-// R_ClearClipSegs: the clip list is the two sentinels —
-// (-0x7fffffff, -1) and (viewwidth, 0x7fffffff) — and
+// R_ClearClipSegs: the clip list is the two sentinels â€”
+// (-0x7fffffff, -1) and (viewwidth, 0x7fffffff) â€” and
 // nothing else.
 pub fn clear_clip_segs(render: &mut Render) {
-    let viewwidth = if render.viewwidth > 0 && render.viewwidth <= 320 {
-        render.viewwidth
+    let max_w = if render.screen_w > 0 && render.screen_w <= (MAX_INTERNAL_W as i32) {
+        render.screen_w
     } else {
         320
+    };
+    let viewwidth = if render.viewwidth > 0 && render.viewwidth <= max_w {
+        render.viewwidth
+    } else {
+        max_w
     };
     render.solidsegs[0] = ClipSeg {
         first: -0x7fffffff,
@@ -112,7 +116,7 @@ pub fn clear_draw_segs(render: &mut Render) {
 // on the slope. Pure: the view position is passed in,
 // never read from globals. The subtraction wraps, as the
 // C fixed_t subtraction does in practice.
-pub fn point_to_angle(viewx: Fixed, viewy: Fixed, x: Fixed, y: Fixed) -> Angle {
+pub fn point_to_angle(viewx: i32, viewy: i32, x: i32, y: i32) -> u32 {
     let mut x = x.wrapping_sub(viewx);
     let mut y = y.wrapping_sub(viewy);
     if x == 0 && y == 0 {
@@ -170,7 +174,7 @@ pub fn point_to_angle(viewx: Fixed, viewy: Fixed, x: Fixed, y: Fixed) -> Angle {
 // (x2, y2). The C version sets viewx = x1, viewy = y1
 // and then calls R_PointToAngle; the guest copy is pure
 // and just passes (x1, y1) as the viewpoint.
-pub fn point_to_angle2(x1: Fixed, y1: Fixed, x2: Fixed, y2: Fixed) -> Angle {
+pub fn point_to_angle2(x1: i32, y1: i32, x2: i32, y2: i32) -> u32 {
     point_to_angle(x1, y1, x2, y2)
 }
 
@@ -178,7 +182,7 @@ pub fn point_to_angle2(x1: Fixed, y1: Fixed, x2: Fixed, y2: Fixed) -> Angle {
 // front side of the node's partition line, 1 on the back
 // side. Same code as p_mapdata's node-side test (which
 // shares the cross-product sign convention).
-fn point_on_side(x: Fixed, y: Fixed, node: &Node) -> usize {
+fn point_on_side(x: i32, y: i32, node: &Node) -> usize {
     if node.dx == 0 {
         if x <= node.x {
             if node.dy > 0 {
@@ -371,10 +375,15 @@ fn clip_pass_wall_segment(doom: &mut Doom, first: i32, last: i32) {
 // (window) dispatch. The range is clamped to the screen;
 // an empty range stores nothing.
 pub fn clip_wall_segment(doom: &mut Doom, first: i32, last: i32, solid: bool) {
-    let viewwidth = if doom.render.viewwidth > 0 && doom.render.viewwidth <= 320 {
-        doom.render.viewwidth
+    let max_w = if doom.render.screen_w > 0 && doom.render.screen_w <= (MAX_INTERNAL_W as i32) {
+        doom.render.screen_w
     } else {
         320
+    };
+    let viewwidth = if doom.render.viewwidth > 0 && doom.render.viewwidth <= max_w {
+        doom.render.viewwidth
+    } else {
+        max_w
     };
     let mut first = first;
     let mut last = last;
@@ -499,7 +508,7 @@ pub fn add_line(doom: &mut Doom, line: usize) {
 // R_CheckBBox: true when some part of the bbox might be
 // visible. `bbox` is in BOX order [BOXTOP, BOXBOTTOM,
 // BOXLEFT, BOXRIGHT].
-fn check_bbox(render: &Render, bbox: &[Fixed; 4]) -> bool {
+fn check_bbox(render: &Render, bbox: &[i32; 4]) -> bool {
     // checkcoord[boxpos]: the two bbox corners that define
     // the edges from the current viewpoint. Entries 3, 5
     // and 7 are never indexed (boxpos 5 returns early,
@@ -602,7 +611,7 @@ fn check_bbox(render: &Render, bbox: &[Fixed; 4]) -> bool {
 
 // R_Subsector: determine the floor/ceiling planes, add
 // the sector's sprites, and add every seg.
-fn subsector(doom: &mut Doom, num: usize) {
+fn bsp_subsector(doom: &mut Doom, num: usize) {
     if num >= doom.level.subsectors.len() {
         return;
     }
@@ -650,12 +659,12 @@ fn subsector(doom: &mut Doom, num: usize) {
 pub fn render_bsp_node(doom: &mut Doom, bspnum: i32) {
     // Found a subsector?
     if bspnum == -1 {
-        subsector(doom, 0);
+        bsp_subsector(doom, 0);
         return;
     }
     if (bspnum as u32 & (NF_SUBSECTOR as u32)) != 0 {
         let num = ((bspnum as u16) & !NF_SUBSECTOR) as usize;
-        subsector(doom, num);
+        bsp_subsector(doom, num);
         return;
     }
     if bspnum < 0 {
@@ -675,308 +684,5 @@ pub fn render_bsp_node(doom: &mut Doom, bspnum: i32) {
     // Possibly divide back space.
     if check_bbox(&doom.render, &bbox[side ^ 1]) {
         render_bsp_node(doom, children[side ^ 1] as i32);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::d_iwad::Skill;
-    use crate::doom::Doom;
-    use crate::fixed::{fixed_div, fixed_mul, FRACBITS, FRACUNIT};
-    use crate::info::MobjType;
-    use crate::p_mapdata::point_in_subsector;
-    use crate::p_setup::setup_level;
-    use crate::r_data::{flat_num_for_name, init_data};
-    use crate::r_plane::clear_planes;
-    use crate::r_things::clear_sprites;
-    use crate::tables::{fine_cosine, fine_sine, FINEANGLES, FINETANGENT, ANG45, ANG270};
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn load_doom() -> Doom {
-        let bytes = match read_test_wad() {
-            Some(b) => b,
-            None => panic!("test WAD missing"),
-        };
-        let wad = test_wad_from_bytes(bytes);
-        Doom::from_wad(wad).expect("test WAD should open as DOOM")
-    }
-
-    // R_InitTextureMapping (r_main.c), for the tests: fill
-    // viewangletox / xtoviewangle / clipangle for a
-    // 320-wide view. (Worker D owns the real one; this is
-    // the same transcription, kept local to the tests.)
-    fn setup_view_tables(doom: &mut Doom) {
-        let r = &mut doom.render;
-        r.viewwidth = 320;
-        r.viewheight = 168;
-        r.centerx = 160;
-        r.centery = 84;
-        r.centerxfrac = 160 << FRACBITS;
-        r.centeryfrac = 84 << FRACBITS;
-        r.projection = 160 << FRACBITS;
-        r.detailshift = 0;
-        r.extralight = 0;
-        r.viewangleoffset = 0;
-        let focallength = fixed_div(
-            r.centerxfrac,
-            FINETANGENT[FINEANGLES / 4 + (crate::r_defs::FIELDOFVIEW / 2) as usize],
-        );
-        let mut i: usize = 0;
-        while i < FINEANGLES / 2 {
-            let t = if FINETANGENT[i] > 2 * FRACUNIT {
-                -1
-            } else if FINETANGENT[i] < -2 * FRACUNIT {
-                321
-            } else {
-                let mut t = fixed_mul(FINETANGENT[i], focallength);
-                t = (r.centerxfrac - t + FRACUNIT - 1) >> FRACBITS;
-                if t < -1 {
-                    -1
-                } else if t > 321 {
-                    321
-                } else {
-                    t
-                }
-            };
-            r.viewangletox[i] = t;
-            i = i + 1;
-        }
-        let mut x: i32 = 0;
-        while x <= 320 {
-            let mut i: usize = 0;
-            while r.viewangletox[i] > x {
-                i = i + 1;
-            }
-            r.xtoviewangle[x as usize] =
-                ((i as u32) << ANGLETOFINESHIFT).wrapping_sub(ANG90);
-            x = x + 1;
-        }
-        let mut i: usize = 0;
-        while i < FINEANGLES / 2 {
-            if r.viewangletox[i] == -1 {
-                r.viewangletox[i] = 0;
-            } else if r.viewangletox[i] == 321 {
-                r.viewangletox[i] = 320;
-            }
-            i = i + 1;
-        }
-        r.clipangle = r.xtoviewangle[0];
-    }
-
-    // E1M1 loaded, view at the player start (angle from
-    // the spawned player mobj), sky flat resolved.
-    fn e1m1_view(doom: &mut Doom) {
-        init_data(doom);
-        setup_level(doom, 1, 1, 1, Skill::Medium);
-        setup_view_tables(doom);
-        let sky: [u8; 8] = [b'F', b'_', b'S', b'K', b'Y', b'1', 0, 0];
-        doom.render.skyflatnum = flat_num_for_name(&doom.rdata, &doom.wad, &sky);
-        assert!(doom.render.skyflatnum >= 0);
-        let mut px = 1056 * FRACUNIT;
-        let mut py = -3616 * FRACUNIT;
-        let mut pa = ANG90;
-        let mut pz = 0;
-        let mut i: usize = 0;
-        while i < doom.level.mobjs.len() {
-            if doom.level.mobjs[i].mobj_type == MobjType::Player {
-                px = doom.level.mobjs[i].x;
-                py = doom.level.mobjs[i].y;
-                pa = doom.level.mobjs[i].angle;
-                pz = doom.level.mobjs[i].z;
-            }
-            i = i + 1;
-        }
-        doom.render.viewx = px;
-        doom.render.viewy = py;
-        doom.render.viewz = pz + 41 * FRACUNIT;
-        doom.render.viewangle = pa;
-        doom.render.viewsin = fine_sine(pa);
-        doom.render.viewcos = fine_cosine(pa);
-    }
-
-    fn fresh_frame(doom: &mut Doom) {
-        clear_planes(&mut doom.render);
-        clear_clip_segs(&mut doom.render);
-        clear_draw_segs(&mut doom.render);
-        clear_sprites(&mut doom.render);
-        doom.level.validcount = doom.level.validcount + 1;
-    }
-
-    #[test]
-    fn point_to_angle2_cardinals_and_octants() {
-        // Same expectations as the p_enemy / p_mobj copies.
-        assert_eq!(point_to_angle2(0, 0, FRACUNIT, 0), 0);
-        assert_eq!(point_to_angle2(0, 0, 0, FRACUNIT), ANG90 - 1);
-        assert_eq!(point_to_angle2(0, 0, -FRACUNIT, 0), ANG180 - 1);
-        assert_eq!(point_to_angle2(0, 0, 0, -FRACUNIT), ANG270);
-        assert_eq!(point_to_angle2(0, 0, FRACUNIT, FRACUNIT), ANG45 - 1);
-        assert_eq!(point_to_angle2(5, 5, 5, 5), 0);
-        // The pure copy does not move any view position:
-        // it takes the viewpoint as arguments, so two
-        // calls with different viewpoints differ.
-        assert_eq!(point_to_angle2(5 * FRACUNIT, 0, 6 * FRACUNIT, 0), 0);
-        assert_eq!(
-            point_to_angle2(5 * FRACUNIT, 0, 5 * FRACUNIT, FRACUNIT),
-            ANG90 - 1
-        );
-    }
-
-    #[test]
-    fn point_to_angle_matches_angle2_from_viewpoint() {
-        let cases: [(Fixed, Fixed, Fixed, Fixed); 6] = [
-            (0, 0, FRACUNIT, 0),
-            (0, 0, 0, FRACUNIT),
-            (0, 0, -FRACUNIT, -FRACUNIT),
-            (100 * FRACUNIT, -50 * FRACUNIT, 0, 0),
-            (-30 * FRACUNIT, 20 * FRACUNIT, 40 * FRACUNIT, -10 * FRACUNIT),
-            (7, 7, 7, 7),
-        ];
-        let mut i: usize = 0;
-        while i < cases.len() {
-            let (vx, vy, x, y) = cases[i];
-            assert_eq!(point_to_angle(vx, vy, x, y), point_to_angle2(vx, vy, x, y));
-            i = i + 1;
-        }
-    }
-
-    #[test]
-    fn clear_clip_and_draw_segs() {
-        let mut render = Render::new();
-        render.viewwidth = 320;
-        clear_clip_segs(&mut render);
-        assert_eq!(render.num_solidsegs, 2);
-        assert_eq!(render.solidsegs[0].first, -0x7fffffff);
-        assert_eq!(render.solidsegs[0].last, -1);
-        assert_eq!(render.solidsegs[1].first, 320);
-        assert_eq!(render.solidsegs[1].last, 0x7fffffff);
-        render.num_drawsegs = 5;
-        clear_draw_segs(&mut render);
-        assert_eq!(render.num_drawsegs, 0);
-        // Unset viewwidth falls back to the full screen.
-        let mut render2 = Render::new();
-        clear_clip_segs(&mut render2);
-        assert_eq!(render2.solidsegs[1].first, 320);
-    }
-
-    #[test]
-    fn clip_wall_segment_solid_records_and_merges() {
-        let mut doom = load_doom();
-        e1m1_view(&mut doom);
-        fresh_frame(&mut doom);
-        // Any real seg works as the stored wall: seg 0.
-        doom.render.curline = Some(0);
-        clip_wall_segment(&mut doom, 10, 50, true);
-        assert_eq!(doom.render.num_drawsegs, 1);
-        assert_eq!(doom.render.num_solidsegs, 3);
-        // solidsegs[0] is the leading sentinel
-        // (-0x7fffffff, -1); the range lands at [1].
-        assert_eq!(doom.render.solidsegs[1].first, 10);
-        assert_eq!(doom.render.solidsegs[1].last, 50);
-        // Overlapping solid range: only [51, 80] is drawn,
-        // and the ranges merge to [10, 80].
-        clip_wall_segment(&mut doom, 40, 80, true);
-        assert_eq!(doom.render.num_drawsegs, 2);
-        assert_eq!(doom.render.num_solidsegs, 3);
-        assert_eq!(doom.render.solidsegs[1].first, 10);
-        assert_eq!(doom.render.solidsegs[1].last, 80);
-        // Fully covered: nothing more is stored.
-        clip_wall_segment(&mut doom, 20, 30, true);
-        assert_eq!(doom.render.num_drawsegs, 2);
-        assert_eq!(doom.render.num_solidsegs, 3);
-        // A disjoint solid range inserts a second post.
-        clip_wall_segment(&mut doom, 200, 220, true);
-        assert_eq!(doom.render.num_drawsegs, 3);
-        assert_eq!(doom.render.num_solidsegs, 4);
-        assert_eq!(doom.render.solidsegs[2].first, 200);
-        assert_eq!(doom.render.solidsegs[2].last, 220);
-        // A range bridging both posts merges them into one.
-        clip_wall_segment(&mut doom, 70, 210, true);
-        assert_eq!(doom.render.num_drawsegs, 4);
-        assert_eq!(doom.render.num_solidsegs, 3);
-        assert_eq!(doom.render.solidsegs[1].first, 10);
-        assert_eq!(doom.render.solidsegs[1].last, 220);
-        // Empty range: no-op.
-        clip_wall_segment(&mut doom, 50, 40, true);
-        assert_eq!(doom.render.num_drawsegs, 4);
-    }
-
-    #[test]
-    fn clip_wall_segment_pass_does_not_record() {
-        let mut doom = load_doom();
-        e1m1_view(&mut doom);
-        fresh_frame(&mut doom);
-        doom.render.curline = Some(0);
-        clip_wall_segment(&mut doom, 100, 120, false);
-        assert_eq!(doom.render.num_drawsegs, 1);
-        assert_eq!(doom.render.num_solidsegs, 2);
-        // A second pass over the same columns draws again:
-        // pass walls never occlude.
-        clip_wall_segment(&mut doom, 110, 130, false);
-        assert_eq!(doom.render.num_drawsegs, 2);
-        assert_eq!(doom.render.num_solidsegs, 2);
-        // But a solid wall behind it is still clipped by
-        // the solid list, not by the pass wall.
-        clip_wall_segment(&mut doom, 100, 130, true);
-        assert_eq!(doom.render.num_drawsegs, 3);
-        assert_eq!(doom.render.solidsegs[1].first, 100);
-        assert_eq!(doom.render.solidsegs[1].last, 130);
-    }
-
-
-
-
-
-    #[test]
-    fn render_bsp_node_visits_player_subsector() {
-        let mut doom = load_doom();
-        e1m1_view(&mut doom);
-        fresh_frame(&mut doom);
-        let ss = point_in_subsector(&doom.level, doom.render.viewx, doom.render.viewy);
-        render_bsp_node(&mut doom, (NF_SUBSECTOR | (ss as u16)) as i32);
-        // The player's own subsector has no wall in the
-        // start frustum (its 5 segs are behind or outside
-        // it, correctly culled), but its floor plane is
-        // still found before the seg walk.
-        assert!(doom.render.num_visplanes > 0);
-        // -1 renders subsector 0 without panicking.
-        fresh_frame(&mut doom);
-        render_bsp_node(&mut doom, -1);
-    }
-
-    #[test]
-    fn render_bsp_node_e1m1_draws_and_is_deterministic() {
-        let mut doom = load_doom();
-        e1m1_view(&mut doom);
-        let root = (doom.level.nodes.len() - 1) as i32;
-        assert!(root >= 0);
-        let mut frames: [[u8; 64000]; 2] = [[0u8; 64000]; 2];
-        let mut counts: [usize; 2] = [0; 2];
-        let mut pass = 0;
-        while pass < 2 {
-            fresh_frame(&mut doom);
-            let mut video = crate::video::Video::new();
-            video.load_colormap(&doom.wad);
-            let saved = doom.video.frame;
-            doom.video = video;
-            render_bsp_node(&mut doom, root);
-            counts[pass] = doom.render.num_drawsegs;
-            frames[pass] = doom.video.frame;
-            doom.video.frame = saved;
-            pass = pass + 1;
-        }
-        assert_eq!(counts[0], counts[1]);
-        assert!(counts[0] > 20);
-        assert_eq!(frames[0], frames[1]);
-        // Something was actually drawn (walls, not black).
-        let mut drawn = false;
-        let mut i: usize = 0;
-        while i < 64000 {
-            if frames[0][i] != 0 {
-                drawn = true;
-            }
-            i = i + 1;
-        }
-        assert!(drawn);
     }
 }

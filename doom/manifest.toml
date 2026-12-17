@@ -8,7 +8,7 @@ format_version = 1
 id = "com.gamepkg.doom"
 version = "0.2.0"
 native_services = true
-native_service_entry = "game_tick"
+native_service_entry = "game_main"
 update_url = "https://github.com/centrexity/GamePKG_Ports/releases/latest/download/doom.gamepkg"
 lockfile_sha256 = "0dff0a1311d77d65e849dcbe69a4e966fc29ea26cc0edddc9b6c52c83a16d352"
 shader_profile = "slang"
@@ -17,13 +17,23 @@ shader_profile = "slang"
 id = "doom_iwad"
 title = "Your DOOM.WAD or DOOM2.WAD (original PC IWAD)"
 
+[launch_options]
+window_mode = "windowed"
+aspect_ratio = "4:3"
+render_scale = 2
+antialiasing = "off"
+texture_lod = "auto"
+sharpening_percent = 0
+widescreen_hud = false
+menu_hud_scale = 1
+
 [limits]
 recommended_storage_bytes = 8388608
-recommended_memory_bytes = 100663296
-hard_memory_bytes = 100663296
+recommended_memory_bytes = 536870912
+hard_memory_bytes = 536870912
 
 [permissions]
 input = true
 audio = true
 save = true
-network = "none"
+network = false

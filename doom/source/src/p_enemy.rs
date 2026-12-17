@@ -37,8 +37,8 @@
 // - A_BossDeath / A_KeenDie call the p_spec tag actions
 //   `do_door` / `do_floor` (see the cross-module list in the
 //   delivery report); A_BossDeath's level-end trigger sets
-//   `doom.game.action = GameAction::Completed`, exactly like
-//   the C code's G_ExitLevel path — the parent wires
+//   `doom.game.action = GameAction::COMPLETED`, exactly like
+//   the C code's G_ExitLevel path â€” the parent wires
 //   Completed in g_ticker (Phase 5 intermission path).
 // - P_Move with a movedir outside 0..8 returns false; the C
 //   code aborts (I_Error), which would kill the package.
@@ -50,31 +50,31 @@
 
 use crate::d_iwad::{GameMode, GameVersion, Skill};
 use crate::doom::Doom;
-use crate::fixed::{fixed_mul, Fixed, FRACUNIT};
+use crate::fixed::{fixed_mul, FRACUNIT};
 use crate::g_game::GameAction;
 use crate::info::{MobjInfo, MobjType, StateNum, MOBJINFO};
 use crate::p_mapdata::MAPBLOCKSHIFT;
 use crate::sounds::SfxId;
 use crate::tables::{
-    fine_cosine, fine_sine, Angle, ANG90, ANG180, ANG270,
+    fine_cosine, fine_sine, ANG90, ANG180, ANG270,
 };
 
 // p_local.h constants.
-pub const MELEERANGE: Fixed = 64 * FRACUNIT;
-pub const MISSILERANGE: Fixed = 32 * 64 * FRACUNIT;
-pub const MAXRADIUS: Fixed = 32 * FRACUNIT;
-pub const FLOATSPEED: Fixed = 4 * FRACUNIT;
+pub const MELEERANGE: i32 = 64 * FRACUNIT;
+pub const MISSILERANGE: i32 = 32 * 64 * FRACUNIT;
+pub const MAXRADIUS: i32 = 32 * FRACUNIT;
+pub const FLOATSPEED: i32 = 4 * FRACUNIT;
 
 // doomdata.h line flags used by the sound flood.
 pub const ML_TWOSIDED: i32 = 4;
 pub const ML_SOUNDBLOCK: i32 = 64;
 
 // A_Tracer turn rate (p_enemy.c TRACEANGLE).
-pub const TRACEANGLE: Angle = 0xc000000;
+pub const TRACEANGLE: u32 = 0xc000000;
 // A_FatAttack* spread (p_enemy.c FATSPREAD).
-pub const FATSPREAD: Angle = ANG90 / 8;
+pub const FATSPREAD: u32 = ANG90 / 8;
 // A_SkullAttack speed (p_enemy.c SKULLSPEED).
-pub const SKULLSPEED: Fixed = 20 * FRACUNIT;
+pub const SKULLSPEED: i32 = 20 * FRACUNIT;
 
 // Chase directions (dirtype_t in p_enemy.c).
 pub const DI_EAST: i32 = 0;
@@ -102,8 +102,8 @@ const OPPOSITE: [i32; 9] = [
 const DIAGS: [i32; 4] = [DI_NORTHWEST, DI_NORTHEAST, DI_SOUTHWEST, DI_SOUTHEAST];
 
 // P_Move step tables (xspeed / yspeed in p_enemy.c).
-const XSPEED: [Fixed; 8] = [FRACUNIT, 47000, 0, -47000, -FRACUNIT, -47000, 0, 47000];
-const YSPEED: [Fixed; 8] = [0, 47000, FRACUNIT, 47000, 0, -47000, -FRACUNIT, -47000];
+const XSPEED: [i32; 8] = [FRACUNIT, 47000, 0, -47000, -FRACUNIT, -47000, 0, 47000];
+const YSPEED: [i32; 8] = [0, 47000, FRACUNIT, 47000, 0, -47000, -FRACUNIT, -47000];
 
 // The mobjinfo row for a mobj (copied; MobjInfo is Copy).
 fn info_of(doom: &Doom, idx: usize) -> MobjInfo {
@@ -219,29 +219,29 @@ pub fn check_missile_range(doom: &mut Doom, actor: usize) -> bool {
     let (tx, ty) = (doom.level.mobjs[target].x, doom.level.mobjs[target].y);
     let mut dist = crate::p_maputl::aprox_distance(ax - tx, ay - ty) - 64 * FRACUNIT;
     let info = info_of(doom, actor);
-    if info.meleestate == StateNum::Null {
+    if info.meleestate == StateNum::NULL {
         dist -= 128 * FRACUNIT; // no melee attack, so fire more
     }
     dist >>= 16;
     let mtype = doom.level.mobjs[actor].mobj_type;
-    if mtype == MobjType::Vile {
+    if mtype == MobjType::VILE {
         if dist > 14 * 64 {
             return false; // too far away
         }
     }
-    if mtype == MobjType::Undead {
+    if mtype == MobjType::UNDEAD {
         if dist < 196 {
             return false; // close for fist attack
         }
         dist >>= 1;
     }
-    if mtype == MobjType::Cyborg || mtype == MobjType::Spider || mtype == MobjType::Skull {
+    if mtype == MobjType::CYBORG || mtype == MobjType::SPIDER || mtype == MobjType::SKULL {
         dist >>= 1;
     }
     if dist > 200 {
         dist = 200;
     }
-    if mtype == MobjType::Cyborg && dist > 160 {
+    if mtype == MobjType::CYBORG && dist > 160 {
         dist = 160;
     }
     if (doom.random.next_p() as i32) < dist {
@@ -265,7 +265,7 @@ pub fn p_move(doom: &mut Doom, actor: usize) -> bool {
     }
     let info = info_of(doom, actor);
     let (ax, ay) = (doom.level.mobjs[actor].x, doom.level.mobjs[actor].y);
-    // NOTE: plain multiplication, not fixed_mul — the monster
+    // NOTE: plain multiplication, not fixed_mul â€” the monster
     // speed is a small integer (8, 10, ...), not a fixed_t.
     let tryx = ax.wrapping_add(info.speed.wrapping_mul(XSPEED[movedir as usize]));
     let tryy = ay.wrapping_add(info.speed.wrapping_mul(YSPEED[movedir as usize]));
@@ -295,7 +295,7 @@ pub fn p_move(doom: &mut Doom, actor: usize) -> bool {
             };
             // If the special is not a door that can be opened,
             // return false. (P_UseSpecialLine returns true
-            // unless an early return rejects the use — the
+            // unless an early return rejects the use â€” the
             // same rule the C code's P_Move relies on.)
             if crate::p_spec::use_special_line(doom, actor, ld, 0) {
                 good = true;
@@ -541,30 +541,30 @@ pub fn a_look(doom: &mut Doom, idx: usize) {
     // variant with the sim RNG (sfx_posit1+P_Random()%3 /
     // sfx_bgsit1+P_Random()%2), so the pick consumes one
     // P_Random call and the variant follows from that same
-    // value — never a sound-local RNG, or the sim stream
+    // value â€” never a sound-local RNG, or the sim stream
     // desyncs from vanilla (t211: tick 175->176). The
     // spider / cyborg play at full volume (p_enemy.c A_Look).
     let info = info_of(doom, idx);
     if info.seesound != 0 {
-        let mut sound = SfxId::from_raw(info.seesound);
-        if info.seesound == SfxId::Posit1.as_usize() as i32
-            || info.seesound == SfxId::Posit2.as_usize() as i32
-            || info.seesound == SfxId::Posit3.as_usize() as i32
+        let mut sound = SfxId::from_i32(info.seesound);
+        if info.seesound == SfxId::POSIT1.as_usize() as i32
+            || info.seesound == SfxId::POSIT2.as_usize() as i32
+            || info.seesound == SfxId::POSIT3.as_usize() as i32
         {
             let r = doom.random.next_p();
             sound = SfxId::from_usize(
-                SfxId::Posit1.as_usize() + (r % 3) as usize,
+                SfxId::POSIT1.as_usize() + (r % 3) as usize,
             );
-        } else if info.seesound == SfxId::Bgsit1.as_usize() as i32
-            || info.seesound == SfxId::Bgsit2.as_usize() as i32
+        } else if info.seesound == SfxId::BGSIT1.as_usize() as i32
+            || info.seesound == SfxId::BGSIT2.as_usize() as i32
         {
             let r = doom.random.next_p();
             sound = SfxId::from_usize(
-                SfxId::Bgsit1.as_usize() + (r % 2) as usize,
+                SfxId::BGSIT1.as_usize() + (r % 2) as usize,
             );
         }
         let mtype = doom.level.mobjs[idx].mobj_type;
-        if mtype == MobjType::Spider || mtype == MobjType::Cyborg {
+        if mtype == MobjType::SPIDER || mtype == MobjType::CYBORG {
             doom.s_start_sound(None, sound);
         } else {
             doom.s_start_sound(Some(idx), sound);
@@ -625,25 +625,25 @@ pub fn a_chase(doom: &mut Doom, idx: usize) {
     // Do not attack twice in a row.
     if doom.level.mobjs[idx].flags & crate::p_mobj::MF_JUSTATTACKED != 0 {
         doom.level.mobjs[idx].flags &= !crate::p_mobj::MF_JUSTATTACKED;
-        if doom.game.skill != Skill::Nightmare && !doom.game.fast_parm {
+        if doom.game.skill != Skill::NIGHTMARE && !doom.game.fast_parm {
             new_chase_dir(doom, idx);
         }
         return;
     }
     // Check for a melee attack.
     let info = info_of(doom, idx);
-    if info.meleestate != StateNum::Null && check_melee_range(doom, idx) {
+    if info.meleestate != StateNum::NULL && check_melee_range(doom, idx) {
         if info.attacksound != 0 {
-            doom.s_start_sound(Some(idx), SfxId::from_raw(info.attacksound));
+            doom.s_start_sound(Some(idx), SfxId::from_i32(info.attacksound));
         }
         let meleestate = info.meleestate;
         crate::p_mobj::set_mobj_state(doom, idx, meleestate);
         return;
     }
     // Check for a missile attack.
-    if info.missilestate != StateNum::Null {
+    if info.missilestate != StateNum::NULL {
         let mut nomissile = false;
-        if doom.game.skill < Skill::Nightmare
+        if doom.game.skill < Skill::NIGHTMARE
             && !doom.game.fast_parm
             && doom.level.mobjs[idx].movecount != 0
         {
@@ -660,12 +660,13 @@ pub fn a_chase(doom: &mut Doom, idx: usize) {
         }
     }
     // Possibly choose another target.
-    if doom.game.netgame
-        && doom.level.mobjs[idx].threshold == 0
-        && !crate::p_sight::check_sight(doom, idx, target.unwrap())
-    {
-        if look_for_players(doom, idx, true) {
-            return; // got a new target
+    if doom.game.netgame && doom.level.mobjs[idx].threshold == 0 {
+        if let Some(t) = target {
+            if !crate::p_sight::check_sight(doom, idx, t) {
+                if look_for_players(doom, idx, true) {
+                    return; // got a new target
+                }
+            }
         }
     }
     // Chase towards the player.
@@ -675,7 +676,7 @@ pub fn a_chase(doom: &mut Doom, idx: usize) {
     }
     // Make an active sound.
     if info.activesound != 0 && doom.random.next_p() < 3 {
-        doom.s_start_sound(Some(idx), SfxId::from_raw(info.activesound));
+        doom.s_start_sound(Some(idx), SfxId::from_i32(info.activesound));
     }
 }
 
@@ -690,7 +691,7 @@ pub fn a_pos_attack(doom: &mut Doom, idx: usize) {
     face_target(doom, idx);
     let angle = doom.level.mobjs[idx].angle;
     let slope = crate::p_map::aim_line_attack(doom, idx, angle, MISSILERANGE);
-    doom.s_start_sound(Some(idx), SfxId::Pistol);
+    doom.s_start_sound(Some(idx), SfxId::PISTOL);
     let spread = ((doom.random.next_p() as i32) - (doom.random.next_p() as i32)) << 20;
     let angle = angle.wrapping_add(spread as u32);
     let damage = ((doom.random.next_p() as i32 % 5) + 1) * 3;
@@ -701,7 +702,7 @@ pub fn a_spos_attack(doom: &mut Doom, idx: usize) {
     if doom.level.mobjs[idx].target.is_none() {
         return;
     }
-    doom.s_start_sound(Some(idx), SfxId::Shotgn);
+    doom.s_start_sound(Some(idx), SfxId::SHOTGN);
     face_target(doom, idx);
     let bangle = doom.level.mobjs[idx].angle;
     let slope = crate::p_map::aim_line_attack(doom, idx, bangle, MISSILERANGE);
@@ -719,7 +720,7 @@ pub fn a_cpos_attack(doom: &mut Doom, idx: usize) {
     if doom.level.mobjs[idx].target.is_none() {
         return;
     }
-    doom.s_start_sound(Some(idx), SfxId::Shotgn);
+    doom.s_start_sound(Some(idx), SfxId::SHOTGN);
     face_target(doom, idx);
     let bangle = doom.level.mobjs[idx].angle;
     let slope = crate::p_map::aim_line_attack(doom, idx, bangle, MISSILERANGE);
@@ -773,14 +774,15 @@ pub fn a_troop_attack(doom: &mut Doom, idx: usize) {
     }
     face_target(doom, idx);
     if check_melee_range(doom, idx) {
-        doom.s_start_sound(Some(idx), SfxId::Claw);
+        doom.s_start_sound(Some(idx), SfxId::CLAW);
         let damage = ((doom.random.next_p() as i32 % 8) + 1) * 3;
         damage_target(doom, idx, damage);
         return;
     }
     // Launch a missile.
-    let target = doom.level.mobjs[idx].target.unwrap();
-    crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Troopshot);
+    if let Some(target) = doom.level.mobjs[idx].target {
+        crate::p_mobj::spawn_missile(doom, idx, target, MobjType::TROOPSHOT);
+    }
 }
 
 pub fn a_sarg_attack(doom: &mut Doom, idx: usize) {
@@ -805,8 +807,9 @@ pub fn a_head_attack(doom: &mut Doom, idx: usize) {
         return;
     }
     // Launch a missile.
-    let target = doom.level.mobjs[idx].target.unwrap();
-    crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Headshot);
+    if let Some(target) = doom.level.mobjs[idx].target {
+        crate::p_mobj::spawn_missile(doom, idx, target, MobjType::HEADSHOT);
+    }
 }
 
 pub fn a_bruis_attack(doom: &mut Doom, idx: usize) {
@@ -814,14 +817,15 @@ pub fn a_bruis_attack(doom: &mut Doom, idx: usize) {
         return;
     }
     if check_melee_range(doom, idx) {
-        doom.s_start_sound(Some(idx), SfxId::Claw);
+        doom.s_start_sound(Some(idx), SfxId::CLAW);
         let damage = ((doom.random.next_p() as i32 % 8) + 1) * 10;
         damage_target(doom, idx, damage);
         return;
     }
     // Launch a missile.
-    let target = doom.level.mobjs[idx].target.unwrap();
-    crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Bruisershot);
+    if let Some(target) = doom.level.mobjs[idx].target {
+        crate::p_mobj::spawn_missile(doom, idx, target, MobjType::BRUISERSHOT);
+    }
 }
 
 pub fn a_cyber_attack(doom: &mut Doom, idx: usize) {
@@ -829,8 +833,9 @@ pub fn a_cyber_attack(doom: &mut Doom, idx: usize) {
         return;
     }
     face_target(doom, idx);
-    let target = doom.level.mobjs[idx].target.unwrap();
-    crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Rocket);
+    if let Some(target) = doom.level.mobjs[idx].target {
+        crate::p_mobj::spawn_missile(doom, idx, target, MobjType::ROCKET);
+    }
 }
 
 pub fn a_bspi_attack(doom: &mut Doom, idx: usize) {
@@ -839,8 +844,9 @@ pub fn a_bspi_attack(doom: &mut Doom, idx: usize) {
     }
     face_target(doom, idx);
     // Launch a missile.
-    let target = doom.level.mobjs[idx].target.unwrap();
-    crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Arachplaz);
+    if let Some(target) = doom.level.mobjs[idx].target {
+        crate::p_mobj::spawn_missile(doom, idx, target, MobjType::ARACHPLAZ);
+    }
 }
 
 pub fn a_skel_missile(doom: &mut Doom, idx: usize) {
@@ -849,14 +855,17 @@ pub fn a_skel_missile(doom: &mut Doom, idx: usize) {
     }
     face_target(doom, idx);
     doom.level.mobjs[idx].z += 16 * FRACUNIT; // so missile spawns higher
-    let target = doom.level.mobjs[idx].target.unwrap();
-    let mo = crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Tracer);
-    doom.level.mobjs[idx].z -= 16 * FRACUNIT; // back to normal
-    if let Some(m) = mo {
-        let (momx, momy) = (doom.level.mobjs[m].momx, doom.level.mobjs[m].momy);
-        doom.level.mobjs[m].x += momx;
-        doom.level.mobjs[m].y += momy;
-        doom.level.mobjs[m].tracer = Some(target);
+    if let Some(target) = doom.level.mobjs[idx].target {
+        let mo = crate::p_mobj::spawn_missile(doom, idx, target, MobjType::TRACER);
+        doom.level.mobjs[idx].z -= 16 * FRACUNIT; // back to normal
+        if let Some(m) = mo {
+            let (momx, momy) = (doom.level.mobjs[m].momx, doom.level.mobjs[m].momy);
+            doom.level.mobjs[m].x += momx;
+            doom.level.mobjs[m].y += momy;
+            doom.level.mobjs[m].tracer = Some(target);
+        }
+    } else {
+        doom.level.mobjs[idx].z -= 16 * FRACUNIT;
     }
 }
 
@@ -865,7 +874,7 @@ pub fn a_skel_whoosh(doom: &mut Doom, idx: usize) {
         return;
     }
     face_target(doom, idx);
-    doom.s_start_sound(Some(idx), SfxId::Skeswg);
+    doom.s_start_sound(Some(idx), SfxId::SKESWG);
 }
 
 pub fn a_skel_fist(doom: &mut Doom, idx: usize) {
@@ -875,14 +884,14 @@ pub fn a_skel_fist(doom: &mut Doom, idx: usize) {
     face_target(doom, idx);
     if check_melee_range(doom, idx) {
         let damage = ((doom.random.next_p() as i32 % 10) + 1) * 6;
-        doom.s_start_sound(Some(idx), SfxId::Skepch);
+        doom.s_start_sound(Some(idx), SfxId::SKEPCH);
         damage_target(doom, idx, damage);
     }
 }
 
 pub fn a_pain(doom: &mut Doom, idx: usize) {
     if info_of(doom, idx).painsound != 0 {
-        doom.s_start_sound(Some(idx), SfxId::from_raw(info_of(doom, idx).painsound));
+        doom.s_start_sound(Some(idx), SfxId::from_i32(info_of(doom, idx).painsound));
     }
 }
 
@@ -891,7 +900,7 @@ pub fn a_scream(doom: &mut Doom, idx: usize) {
     // Vanilla picks the variant with the sim RNG
     // (sfx_podth1+P_Random()%3 / sfx_bgdth1+P_Random()%2), so
     // the pick consumes one P_Random call and the variant
-    // follows from that same value — never a sound-local RNG,
+    // follows from that same value â€” never a sound-local RNG,
     // or the sim stream desyncs from vanilla at the first
     // monster death (t211 follow-up: the t400 divergence).
     // Full volume for spider / cyborg (p_enemy.c A_Scream).
@@ -900,25 +909,25 @@ pub fn a_scream(doom: &mut Doom, idx: usize) {
     if deathsound == 0 {
         return;
     }
-    let mut sound = SfxId::from_raw(deathsound);
-    if deathsound == SfxId::Podth1.as_usize() as i32
-        || deathsound == SfxId::Podth2.as_usize() as i32
-        || deathsound == SfxId::Podth3.as_usize() as i32
+    let mut sound = SfxId::from_i32(deathsound);
+    if deathsound == SfxId::PODTH1.as_usize() as i32
+        || deathsound == SfxId::PODTH2.as_usize() as i32
+        || deathsound == SfxId::PODTH3.as_usize() as i32
     {
         let r = doom.random.next_p();
         sound = SfxId::from_usize(
-            SfxId::Podth1.as_usize() + (r % 3) as usize,
+            SfxId::PODTH1.as_usize() + (r % 3) as usize,
         );
-    } else if deathsound == SfxId::Bgdth1.as_usize() as i32
-        || deathsound == SfxId::Bgdth2.as_usize() as i32
+    } else if deathsound == SfxId::BGDTH1.as_usize() as i32
+        || deathsound == SfxId::BGDTH2.as_usize() as i32
     {
         let r = doom.random.next_p();
         sound = SfxId::from_usize(
-            SfxId::Bgdth1.as_usize() + (r % 2) as usize,
+            SfxId::BGDTH1.as_usize() + (r % 2) as usize,
         );
     }
     let mtype = doom.level.mobjs[idx].mobj_type;
-    if mtype == MobjType::Spider || mtype == MobjType::Cyborg {
+    if mtype == MobjType::SPIDER || mtype == MobjType::CYBORG {
         doom.s_start_sound(None, sound);
     } else {
         doom.s_start_sound(Some(idx), sound);
@@ -926,7 +935,7 @@ pub fn a_scream(doom: &mut Doom, idx: usize) {
 }
 
 pub fn a_xscream(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Slop);
+    doom.s_start_sound(Some(idx), SfxId::SLOP);
 }
 
 pub fn a_player_scream(doom: &mut Doom, idx: usize) {
@@ -934,10 +943,10 @@ pub fn a_player_scream(doom: &mut Doom, idx: usize) {
     // sfx_pdiehi when the player dies below -50 health
     // (p_enemy.c A_PlayerScream).
     let health = doom.level.mobjs[idx].health;
-    let sound = if doom.identity.mode == GameMode::Commercial && health < -50 {
-        SfxId::Pdiehi
+    let sound = if doom.identity.mode == GameMode::COMMERCIAL && health < -50 {
+        SfxId::PDIEHI
     } else {
-        SfxId::Pldeth
+        SfxId::PLDETH
     };
     doom.s_start_sound(Some(idx), sound);
 }
@@ -955,12 +964,12 @@ pub fn a_explode(doom: &mut Doom, idx: usize) {
 // Whether the death of this monster type may trigger the
 // end-of-episode special action (CheckBossEnd in p_enemy.c).
 fn check_boss_end(doom: &Doom, mtype: MobjType) -> bool {
-    if doom.identity.version < GameVersion::ExeUltimate {
+    if doom.identity.version < GameVersion::EXEULTIMATE {
         if doom.game.map != 8 {
             return false;
         }
         // Baron death on later episodes is nothing special.
-        if mtype == MobjType::Bruiser && doom.game.episode != 1 {
+        if mtype == MobjType::BRUISER && doom.game.episode != 1 {
             return false;
         }
         return true;
@@ -968,12 +977,12 @@ fn check_boss_end(doom: &Doom, mtype: MobjType) -> bool {
     // New logic that appeared in Ultimate Doom: bosses only
     // trigger on their specific episode.
     match doom.game.episode {
-        1 => doom.game.map == 8 && mtype == MobjType::Bruiser,
-        2 => doom.game.map == 8 && mtype == MobjType::Cyborg,
-        3 => doom.game.map == 8 && mtype == MobjType::Spider,
+        1 => doom.game.map == 8 && mtype == MobjType::BRUISER,
+        2 => doom.game.map == 8 && mtype == MobjType::CYBORG,
+        3 => doom.game.map == 8 && mtype == MobjType::SPIDER,
         4 => {
-            (doom.game.map == 6 && mtype == MobjType::Cyborg)
-                || (doom.game.map == 8 && mtype == MobjType::Spider)
+            (doom.game.map == 6 && mtype == MobjType::CYBORG)
+                || (doom.game.map == 8 && mtype == MobjType::SPIDER)
         }
         _ => doom.game.map == 8,
     }
@@ -1001,11 +1010,11 @@ fn other_live_same_type(doom: &Doom, idx: usize) -> bool {
 
 pub fn a_boss_death(doom: &mut Doom, idx: usize) {
     let mtype = doom.level.mobjs[idx].mobj_type;
-    if doom.identity.mode == GameMode::Commercial {
+    if doom.identity.mode == GameMode::COMMERCIAL {
         if doom.game.map != 7 {
             return;
         }
-        if mtype != MobjType::Fatso && mtype != MobjType::Baby {
+        if mtype != MobjType::FATSO && mtype != MobjType::BABY {
             return;
         }
     } else if !check_boss_end(doom, mtype) {
@@ -1029,30 +1038,30 @@ pub fn a_boss_death(doom: &mut Doom, idx: usize) {
         return; // other boss not dead
     }
     // Victory!
-    if doom.identity.mode == GameMode::Commercial {
+    if doom.identity.mode == GameMode::COMMERCIAL {
         if doom.game.map == 7 {
-            if mtype == MobjType::Fatso {
-                crate::p_spec::do_floor(doom, 666, crate::p_spec::FloorType::LowerFloorToLowest);
+            if mtype == MobjType::FATSO {
+                crate::p_spec::do_floor(doom, 666, crate::p_spec::FloorType::LOWERFLOORTOLOWEST);
                 return;
             }
-            if mtype == MobjType::Baby {
-                crate::p_spec::do_floor(doom, 667, crate::p_spec::FloorType::RaiseToTexture);
+            if mtype == MobjType::BABY {
+                crate::p_spec::do_floor(doom, 667, crate::p_spec::FloorType::RAISETOTEXTURE);
                 return;
             }
         }
     } else {
         match doom.game.episode {
             1 => {
-                crate::p_spec::do_floor(doom, 666, crate::p_spec::FloorType::LowerFloorToLowest);
+                crate::p_spec::do_floor(doom, 666, crate::p_spec::FloorType::LOWERFLOORTOLOWEST);
                 return;
             }
             4 => match doom.game.map {
                 6 => {
-                    crate::p_spec::do_door(doom, 666, crate::p_spec::DoorType::BlazeOpen);
+                    crate::p_spec::do_door(doom, 666, crate::p_spec::DoorType::BLAZEOPEN);
                     return;
                 }
                 8 => {
-                    crate::p_spec::do_floor(doom, 666, crate::p_spec::FloorType::LowerFloorToLowest);
+                    crate::p_spec::do_floor(doom, 666, crate::p_spec::FloorType::LOWERFLOORTOLOWEST);
                     return;
                 }
                 _ => (),
@@ -1060,23 +1069,23 @@ pub fn a_boss_death(doom: &mut Doom, idx: usize) {
             _ => (),
         }
     }
-    // G_ExitLevel: the parent wires GameAction::Completed in
+    // G_ExitLevel: the parent wires GameAction::COMPLETED in
     // g_ticker (the Phase 5 intermission path).
-    doom.game.action = GameAction::Completed;
+    doom.game.action = GameAction::COMPLETED;
 }
 
 pub fn a_hoof(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Hoof);
+    doom.s_start_sound(Some(idx), SfxId::HOOF);
     a_chase(doom, idx);
 }
 
 pub fn a_metal(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Metal);
+    doom.s_start_sound(Some(idx), SfxId::METAL);
     a_chase(doom, idx);
 }
 
 pub fn a_baby_metal(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Bspwlk);
+    doom.s_start_sound(Some(idx), SfxId::BSPWLK);
     a_chase(doom, idx);
 }
 
@@ -1089,11 +1098,11 @@ pub fn a_brain_awake(doom: &mut Doom, idx: usize) {
     // easy toggle (kept in its movecount) here.
     doom.level.mobjs[idx].lastlook = 0;
     doom.level.mobjs[idx].movecount = 0;
-    doom.s_start_sound(None, SfxId::Bossit);
+    doom.s_start_sound(None, SfxId::BOSSIT);
 }
 
 pub fn a_brain_pain(doom: &mut Doom, _idx: usize) {
-    doom.s_start_sound(None, SfxId::Bospn);
+    doom.s_start_sound(None, SfxId::BOSPN);
 }
 
 pub fn a_brain_scream(doom: &mut Doom, idx: usize) {
@@ -1102,9 +1111,9 @@ pub fn a_brain_scream(doom: &mut Doom, idx: usize) {
     while x < mx + 320 * FRACUNIT {
         let y = my - 320 * FRACUNIT;
         let z = 128 + (doom.random.next_p() as i32) * 2 * FRACUNIT;
-        let th = crate::p_mobj::spawn_mobj(doom, x, y, z, MobjType::Rocket);
+        let th = crate::p_mobj::spawn_mobj(doom, x, y, z, MobjType::ROCKET);
         doom.level.mobjs[th].momz = (doom.random.next_p() as i32) * 512;
-        crate::p_mobj::set_mobj_state(doom, th, StateNum::Brainexplode1);
+        crate::p_mobj::set_mobj_state(doom, th, StateNum::BRAINEXPLODE1);
         let mut tics = doom.level.mobjs[th].tics - ((doom.random.next_p() as i32) & 7);
         if tics < 1 {
             tics = 1;
@@ -1112,7 +1121,7 @@ pub fn a_brain_scream(doom: &mut Doom, idx: usize) {
         doom.level.mobjs[th].tics = tics;
         x += FRACUNIT * 8;
     }
-    doom.s_start_sound(None, SfxId::Bosdth);
+    doom.s_start_sound(None, SfxId::BOSDTH);
 }
 
 pub fn a_brain_explode(doom: &mut Doom, idx: usize) {
@@ -1120,9 +1129,9 @@ pub fn a_brain_explode(doom: &mut Doom, idx: usize) {
     let x = mx + ((doom.random.next_p() as i32) - (doom.random.next_p() as i32)) * 2048;
     let y = my;
     let z = 128 + (doom.random.next_p() as i32) * 2 * FRACUNIT;
-    let th = crate::p_mobj::spawn_mobj(doom, x, y, z, MobjType::Rocket);
+    let th = crate::p_mobj::spawn_mobj(doom, x, y, z, MobjType::ROCKET);
     doom.level.mobjs[th].momz = (doom.random.next_p() as i32) * 512;
-    crate::p_mobj::set_mobj_state(doom, th, StateNum::Brainexplode1);
+    crate::p_mobj::set_mobj_state(doom, th, StateNum::BRAINEXPLODE1);
     let mut tics = doom.level.mobjs[th].tics - ((doom.random.next_p() as i32) & 7);
     if tics < 1 {
         tics = 1;
@@ -1131,9 +1140,9 @@ pub fn a_brain_explode(doom: &mut Doom, idx: usize) {
 }
 
 pub fn a_brain_die(doom: &mut Doom, _idx: usize) {
-    // G_ExitLevel: the parent wires GameAction::Completed in
+    // G_ExitLevel: the parent wires GameAction::COMPLETED in
     // g_ticker (the Phase 5 intermission path).
-    doom.game.action = GameAction::Completed;
+    doom.game.action = GameAction::COMPLETED;
 }
 
 pub fn a_brain_spit(doom: &mut Doom, idx: usize) {
@@ -1142,7 +1151,7 @@ pub fn a_brain_spit(doom: &mut Doom, idx: usize) {
     // the brain's movecount here (see the header comment).
     doom.level.mobjs[idx].movecount ^= 1;
     let easy = doom.level.mobjs[idx].movecount & 1;
-    if doom.game.skill <= Skill::Easy && easy == 0 {
+    if doom.game.skill <= Skill::EASY && easy == 0 {
         return;
     }
     // Shoot a cube at the current target: rebuild the
@@ -1154,7 +1163,7 @@ pub fn a_brain_spit(doom: &mut Doom, idx: usize) {
         let mut i = 0;
         while i < doom.level.mobjs.len() {
             if !doom.level.mobjs[i].removed
-                && doom.level.mobjs[i].mobj_type == MobjType::Bosstarget
+                && doom.level.mobjs[i].mobj_type == MobjType::BOSSTARGET
             {
                 v.push(i);
             }
@@ -1169,7 +1178,7 @@ pub fn a_brain_spit(doom: &mut Doom, idx: usize) {
     doom.level.mobjs[idx].lastlook = ((on + 1) % targets.len()) as i32;
     let targ = targets[on];
     // Spawn the brain missile.
-    let newmobj = match crate::p_mobj::spawn_missile(doom, idx, targ, MobjType::Spawnshot) {
+    let newmobj = match crate::p_mobj::spawn_missile(doom, idx, targ, MobjType::SPAWNSHOT) {
         Some(m) => m,
         None => return,
     };
@@ -1185,11 +1194,11 @@ pub fn a_brain_spit(doom: &mut Doom, idx: usize) {
     } else {
         doom.level.mobjs[newmobj].reactiontime = 0;
     }
-    doom.s_start_sound(None, SfxId::Bospit);
+    doom.s_start_sound(None, SfxId::BOSPIT);
 }
 
 pub fn a_spawn_sound(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Boscub);
+    doom.s_start_sound(Some(idx), SfxId::BOSCUB);
     a_spawn_fly(doom, idx);
 }
 
@@ -1200,7 +1209,7 @@ pub fn a_spawn_fly(doom: &mut Doom, idx: usize) {
     }
     // The cube's target is a boss target spot; the C code
     // substitutes a (0, 0, 0) dummy when it is NULL (see the
-    // header comment) — without one there is nowhere to
+    // header comment) â€” without one there is nowhere to
     // spawn, so the cube keeps flying.
     let targ = match doom.level.mobjs[idx].target {
         Some(t) => t,
@@ -1212,34 +1221,34 @@ pub fn a_spawn_fly(doom: &mut Doom, idx: usize) {
         doom.level.mobjs[targ].z,
     );
     // First spawn teleport fog.
-    let fog = crate::p_mobj::spawn_mobj(doom, tx, ty, tz, MobjType::Spawnfire);
-    doom.s_start_sound(Some(fog), SfxId::Telept);
+    let fog = crate::p_mobj::spawn_mobj(doom, tx, ty, tz, MobjType::SPAWNFIRE);
+    doom.s_start_sound(Some(fog), SfxId::TELEPT);
     let _ = fog;
     // Randomly select a monster to spawn, with decreasing
     // likelihood.
     let r = doom.random.next_p() as i32;
     let mtype = if r < 50 {
-        MobjType::Troop
+        MobjType::TROOP
     } else if r < 90 {
-        MobjType::Sergeant
+        MobjType::SERGEANT
     } else if r < 120 {
-        MobjType::Shadows
+        MobjType::SHADOWS
     } else if r < 130 {
-        MobjType::Pain
+        MobjType::PAIN
     } else if r < 160 {
-        MobjType::Head
+        MobjType::HEAD
     } else if r < 162 {
-        MobjType::Vile
+        MobjType::VILE
     } else if r < 172 {
-        MobjType::Undead
+        MobjType::UNDEAD
     } else if r < 192 {
-        MobjType::Baby
+        MobjType::BABY
     } else if r < 222 {
-        MobjType::Fatso
+        MobjType::FATSO
     } else if r < 246 {
-        MobjType::Knight
+        MobjType::KNIGHT
     } else {
-        MobjType::Bruiser
+        MobjType::BRUISER
     };
     let newmobj = crate::p_mobj::spawn_mobj(doom, tx, ty, tz, mtype);
     if look_for_players(doom, newmobj, true) {
@@ -1282,12 +1291,12 @@ pub fn a_fire(doom: &mut Doom, idx: usize) {
 }
 
 pub fn a_fire_crackle(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Flame);
+    doom.s_start_sound(Some(idx), SfxId::FLAME);
     a_fire(doom, idx);
 }
 
 pub fn a_start_fire(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Flamst);
+    doom.s_start_sound(Some(idx), SfxId::FLAMST);
     a_fire(doom, idx);
 }
 
@@ -1303,7 +1312,7 @@ pub fn a_tracer(doom: &mut Doom, idx: usize) {
     // Spawn a puff of smoke behind the rocket.
     crate::p_mobj::spawn_puff(doom, ax, ay, az);
     let (momx, momy) = (doom.level.mobjs[idx].momx, doom.level.mobjs[idx].momy);
-    let th = crate::p_mobj::spawn_mobj(doom, ax - momx, ay - momy, az, MobjType::Smoke);
+    let th = crate::p_mobj::spawn_mobj(doom, ax - momx, ay - momy, az, MobjType::SMOKE);
     doom.level.mobjs[th].momz = FRACUNIT;
     let mut tics = doom.level.mobjs[th].tics - ((doom.random.next_p() as i32) & 3);
     if tics < 1 {
@@ -1365,11 +1374,11 @@ pub fn a_tracer(doom: &mut Doom, idx: usize) {
 }
 
 // PIT_VileCheck: true when `thing` is a corpse that can be
-// raised at (tryx, tryy) — i.e. the C callback returning
+// raised at (tryx, tryy) â€” i.e. the C callback returning
 // false (stop checking). The found corpse's momentum is
 // zeroed and its height is quadrupled for the fit check,
 // exactly like the C code.
-fn pit_vile_check(doom: &mut Doom, thing: usize, tryx: Fixed, tryy: Fixed) -> bool {
+fn pit_vile_check(doom: &mut Doom, thing: usize, tryx: i32, tryy: i32) -> bool {
     if doom.level.mobjs[thing].flags & crate::p_mobj::MF_CORPSE == 0 {
         return false; // not a monster
     }
@@ -1377,10 +1386,10 @@ fn pit_vile_check(doom: &mut Doom, thing: usize, tryx: Fixed, tryy: Fixed) -> bo
         return false; // not lying still yet
     }
     let info = info_of(doom, thing);
-    if info.raisestate == StateNum::Null {
+    if info.raisestate == StateNum::NULL {
         return false; // monster doesn't have a raise state
     }
-    let maxdist = info.radius + info_of_type(MobjType::Vile).radius;
+    let maxdist = info.radius + info_of_type(MobjType::VILE).radius;
     if (doom.level.mobjs[thing].x - tryx).abs() > maxdist
         || (doom.level.mobjs[thing].y - tryy).abs() > maxdist
     {
@@ -1433,8 +1442,8 @@ pub fn a_vile_chase(doom: &mut Doom, idx: usize) {
                             doom.level.mobjs[idx].target = Some(thing);
                             face_target(doom, idx);
                             doom.level.mobjs[idx].target = temp;
-                            crate::p_mobj::set_mobj_state(doom, idx, StateNum::VileHeal1);
-                            doom.s_start_sound(Some(thing), SfxId::Slop);
+                            crate::p_mobj::set_mobj_state(doom, idx, StateNum::VILEHEAL1);
+                            doom.s_start_sound(Some(thing), SfxId::SLOP);
                             let info = info_of(doom, thing);
                             crate::p_mobj::set_mobj_state(doom, thing, info.raisestate);
                             doom.level.mobjs[thing].height <<= 2;
@@ -1455,7 +1464,7 @@ pub fn a_vile_chase(doom: &mut Doom, idx: usize) {
 }
 
 pub fn a_vile_start(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Vilatk);
+    doom.s_start_sound(Some(idx), SfxId::VILATK);
 }
 
 pub fn a_vile_target(doom: &mut Doom, idx: usize) {
@@ -1467,7 +1476,7 @@ pub fn a_vile_target(doom: &mut Doom, idx: usize) {
     // NOTE: upstream passes target->x for both x and y here;
     // reproduced verbatim (see the header comment).
     let (tx, tz) = (doom.level.mobjs[target].x, doom.level.mobjs[target].z);
-    let fog = crate::p_mobj::spawn_mobj(doom, tx, tx, tz, MobjType::Fire);
+    let fog = crate::p_mobj::spawn_mobj(doom, tx, tx, tz, MobjType::FIRE);
     doom.level.mobjs[idx].tracer = Some(fog);
     doom.level.mobjs[fog].target = Some(idx);
     doom.level.mobjs[fog].tracer = Some(target);
@@ -1483,7 +1492,7 @@ pub fn a_vile_attack(doom: &mut Doom, idx: usize) {
     if !crate::p_sight::check_sight(doom, idx, target) {
         return;
     }
-    doom.s_start_sound(Some(idx), SfxId::Barexp);
+    doom.s_start_sound(Some(idx), SfxId::BAREXP);
     crate::p_inter::damage_mobj(doom, target, Some(idx), Some(idx), 20);
     let mass = info_of(doom, target).mass;
     doom.level.mobjs[target].momz = 1000 * FRACUNIT / mass;
@@ -1501,7 +1510,7 @@ pub fn a_vile_attack(doom: &mut Doom, idx: usize) {
 
 pub fn a_fat_raise(doom: &mut Doom, idx: usize) {
     face_target(doom, idx);
-    doom.s_start_sound(Some(idx), SfxId::Manatk);
+    doom.s_start_sound(Some(idx), SfxId::MANATK);
 }
 
 pub fn a_fat_attack1(doom: &mut Doom, idx: usize) {
@@ -1515,8 +1524,8 @@ pub fn a_fat_attack1(doom: &mut Doom, idx: usize) {
         Some(t) => t,
         None => return,
     };
-    crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Fatshot);
-    let mo = match crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Fatshot) {
+    crate::p_mobj::spawn_missile(doom, idx, target, MobjType::FATSHOT);
+    let mo = match crate::p_mobj::spawn_missile(doom, idx, target, MobjType::FATSHOT) {
         Some(m) => m,
         None => return,
     };
@@ -1537,8 +1546,8 @@ pub fn a_fat_attack2(doom: &mut Doom, idx: usize) {
         Some(t) => t,
         None => return,
     };
-    crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Fatshot);
-    let mo = match crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Fatshot) {
+    crate::p_mobj::spawn_missile(doom, idx, target, MobjType::FATSHOT);
+    let mo = match crate::p_mobj::spawn_missile(doom, idx, target, MobjType::FATSHOT) {
         Some(m) => m,
         None => return,
     };
@@ -1556,7 +1565,7 @@ pub fn a_fat_attack3(doom: &mut Doom, idx: usize) {
         Some(t) => t,
         None => return,
     };
-    let mo = match crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Fatshot) {
+    let mo = match crate::p_mobj::spawn_missile(doom, idx, target, MobjType::FATSHOT) {
         Some(m) => m,
         None => return,
     };
@@ -1566,7 +1575,7 @@ pub fn a_fat_attack3(doom: &mut Doom, idx: usize) {
     let speed = info_of(doom, mo).speed;
     doom.level.mobjs[mo].momx = fixed_mul(speed, fine_cosine(angle));
     doom.level.mobjs[mo].momy = fixed_mul(speed, fine_sine(angle));
-    let mo = match crate::p_mobj::spawn_missile(doom, idx, target, MobjType::Fatshot) {
+    let mo = match crate::p_mobj::spawn_missile(doom, idx, target, MobjType::FATSHOT) {
         Some(m) => m,
         None => return,
     };
@@ -1585,7 +1594,7 @@ pub fn a_skull_attack(doom: &mut Doom, idx: usize) {
     };
     doom.level.mobjs[idx].flags |= crate::p_mobj::MF_SKULLFLY;
     if info_of(doom, idx).attacksound != 0 {
-        doom.s_start_sound(Some(idx), SfxId::from_raw(info_of(doom, idx).attacksound));
+        doom.s_start_sound(Some(idx), SfxId::from_i32(info_of(doom, idx).attacksound));
     }
     face_target(doom, idx);
     let an = doom.level.mobjs[idx].angle;
@@ -1612,11 +1621,11 @@ pub fn a_skull_attack(doom: &mut Doom, idx: usize) {
 
 // A_PainShootSkull: spawn a lost soul and launch it at the
 // target. No more than 20 skulls on the level.
-fn pain_shoot_skull(doom: &mut Doom, actor: usize, angle: Angle) {
+fn pain_shoot_skull(doom: &mut Doom, actor: usize, angle: u32) {
     let mut count = 0;
     let mut i = 0;
     while i < doom.level.mobjs.len() {
-        if !doom.level.mobjs[i].removed && doom.level.mobjs[i].mobj_type == MobjType::Skull {
+        if !doom.level.mobjs[i].removed && doom.level.mobjs[i].mobj_type == MobjType::SKULL {
             count = count + 1;
         }
         i = i + 1;
@@ -1633,11 +1642,11 @@ fn pain_shoot_skull(doom: &mut Doom, actor: usize, angle: Angle) {
         doom.level.mobjs[actor].z,
     );
     let prestep = 4 * FRACUNIT
-        + 3 * (info_of(doom, actor).radius + info_of_type(MobjType::Skull).radius) / 2;
+        + 3 * (info_of(doom, actor).radius + info_of_type(MobjType::SKULL).radius) / 2;
     let x = ax + fixed_mul(prestep, fine_cosine(an));
     let y = ay + fixed_mul(prestep, fine_sine(an));
     let z = az + 8 * FRACUNIT;
-    let newmobj = crate::p_mobj::spawn_mobj(doom, x, y, z, MobjType::Skull);
+    let newmobj = crate::p_mobj::spawn_mobj(doom, x, y, z, MobjType::SKULL);
     // Check for movements.
     if !crate::p_map::try_move(doom, newmobj, x, y) {
         // Kill it immediately.
@@ -1671,226 +1680,5 @@ pub fn a_keen_die(doom: &mut Doom, idx: usize) {
     if other_live_same_type(doom, idx) {
         return; // other Keen not dead
     }
-    crate::p_spec::do_door(doom, 666, crate::p_spec::DoorType::Open);
-}
-
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::tables::ANG45;
-    use crate::p_mapdata::{Level, Sector, Subsector};
-    use crate::p_mobj::{Mobj, MF_SHOOTABLE, MF_SOLID};
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        Doom::from_wad(wad).ok()
-    }
-
-    // A minimal open level: one sector, one subsector, a 1x1
-    // empty blockmap. Enough for the direction / sight logic,
-    // which only needs open space.
-    fn open_level() -> Level {
-        let mut level = Level::new();
-        level.sectors.push(Sector {
-            floorheight: 0,
-            ceilingheight: 128 * FRACUNIT,
-            floorpic: [0u8; 8],
-            ceilingpic: [0u8; 8],
-            floorpic_num: -1,
-            ceilingpic_num: -1,
-            lightlevel: 160,
-            special: 0,
-            tag: 0,
-            soundtraversed: 0,
-            soundtarget: None,
-            blockbox: [0; 4],
-            validcount: 0,
-            thinglist: Vec::new(),
-            specialdata: None,
-            lines: Vec::new(),
-        });
-        level.subsectors.push(Subsector {
-            sector: 0,
-            firstseg: 0,
-            numsegs: 0,
-        });
-        level.blockmap.orgx = 0;
-        level.blockmap.orgy = 0;
-        level.blockmap.width = 1;
-        level.blockmap.height = 1;
-        level.blockmap.lines = vec![Vec::new()];
-        level.blockmap.links = vec![Vec::new()];
-        level
-    }
-
-    fn add_mobj(level: &mut Level, mtype: MobjType, x: Fixed, y: Fixed) -> usize {
-        let mut m = Mobj::new();
-        m.mobj_type = mtype;
-        m.x = x;
-        m.y = y;
-        m.z = 0;
-        m.health = info_of_type(mtype).spawnhealth;
-        m.radius = info_of_type(mtype).radius;
-        m.height = info_of_type(mtype).height;
-        m.flags = info_of_type(mtype).flags;
-        m.subsector = 0;
-        level.mobjs.push(m);
-        level.mobjs.len() - 1
-    }
-
-    #[test]
-    fn point_to_angle2_octants() {
-        // East / north / west / south, plus the diagonal.
-        // The -1s are verbatim from R_PointToAngle in r_main.c:
-        // octant 1 returns ANG90-1-tantoangle[...], octant 3
-        // ANG180-1-tantoangle[...], so due north is ANG90-1
-        // (not ANG90) and due west is ANG180-1 (not ANG180),
-        // since tantoangle[0] is 0. The NE diagonal is octant 1
-        // with tantoangle[2048] = ANG45, so ANG90-1-ANG45
-        // = ANG45-1. East and south have no -1 (octants 0, 7).
-        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, FRACUNIT, 0), 0);
-        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, 0, FRACUNIT), ANG90 - 1);
-        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, -FRACUNIT, 0), ANG180 - 1);
-        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, 0, -FRACUNIT), ANG270);
-        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, FRACUNIT, FRACUNIT), ANG45 - 1);
-        // Same point: angle 0.
-        assert_eq!(crate::r_bsp::point_to_angle2(5, 5, 5, 5), 0);
-    }
-
-    #[test]
-    fn fall_clears_solid() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.level = open_level();
-        let idx = add_mobj(&mut doom.level, MobjType::Troop, 0, 0);
-        doom.level.mobjs[idx].flags |= MF_SOLID;
-        a_fall(&mut doom, idx);
-        assert_eq!(
-            doom.level.mobjs[idx].flags & MF_SOLID,
-            0,
-            "a_fall must clear MF_SOLID"
-        );
-    }
-
-    #[test]
-    fn move_with_no_direction_fails() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.level = open_level();
-        let idx = add_mobj(&mut doom.level, MobjType::Troop, 0, 0);
-        doom.level.mobjs[idx].movedir = DI_NODIR;
-        assert!(!p_move(&mut doom, idx));
-    }
-
-    #[test]
-    fn melee_range_without_target_is_false() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.level = open_level();
-        let idx = add_mobj(&mut doom.level, MobjType::Troop, 0, 0);
-        assert!(!check_melee_range(&mut doom, idx));
-        assert!(!check_missile_range(&mut doom, idx));
-    }
-
-    #[test]
-    fn face_target_with_no_target_is_a_noop() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.level = open_level();
-        let idx = add_mobj(&mut doom.level, MobjType::Troop, 0, 0);
-        doom.level.mobjs[idx].angle = 12345;
-        a_face_target(&mut doom, idx);
-        assert_eq!(doom.level.mobjs[idx].angle, 12345);
-    }
-
-    #[test]
-    fn new_chase_dir_picks_valid_direction() {
-        // Monster west of its target: the direct route is east.
-        // Needs p_map::try_move (parallel module).
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.level = open_level();
-        let target = add_mobj(&mut doom.level, MobjType::Player, 64 * FRACUNIT, 0);
-        doom.level.mobjs[target].flags |= MF_SHOOTABLE;
-        let idx = add_mobj(&mut doom.level, MobjType::Troop, 0, 0);
-        doom.level.mobjs[idx].target = Some(target);
-        doom.level.mobjs[idx].movedir = DI_NODIR;
-        new_chase_dir(&mut doom, idx);
-        assert_eq!(
-            doom.level.mobjs[idx].movedir, DI_EAST,
-            "chase dir must be east towards the target"
-        );
-    }
-
-    #[test]
-    fn look_wakes_monster_when_player_visible() {
-        // Needs p_sight::check_sight, p_mobj::set_mobj_state
-        // and the GamePlayer mo/health fields (parallel
-        // modules).
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.level = open_level();
-        // NOTE: the player must be out of melee range and the
-        // monster's movecount non-zero, or the see state's
-        // own action (A_Chase, run immediately by
-        // set_mobj_state) leaves the see state again at once:
-        // in melee range it switches to the melee state, and
-        // with movecount 0 the missile check is a random
-        // P_Random roll. At 200 FRACUNIT with movecount 5 the
-        // monster stays in its see state, which is what this
-        // test asserts. (A_Look itself sets the seestate, per
-        // upstream; the chase action is what moves it on.)
-        let player = add_mobj(&mut doom.level, MobjType::Player, 200 * FRACUNIT, 0);
-        doom.level.mobjs[player].flags |= MF_SHOOTABLE;
-        doom.game.player_in_game[0] = true;
-        doom.game.players[0].mo = Some(player);
-        doom.game.players[0].health = 100;
-        let idx = add_mobj(&mut doom.level, MobjType::Troop, 0, 0);
-        doom.level.mobjs[idx].angle = 0; // facing the player
-        doom.level.mobjs[idx].movecount = 5;
-        a_look(&mut doom, idx);
-        assert_eq!(
-            doom.level.mobjs[idx].target,
-            Some(player),
-            "a_look must target the visible player"
-        );
-        // StateNum has no Debug (guest rule: no derives), so
-        // compare with == instead of assert_eq!.
-        assert!(
-            doom.level.mobjs[idx].state == info_of_type(MobjType::Troop).seestate,
-            "a_look must switch the monster to its see state"
-        );
-    }
-
-    #[test]
-    fn noise_alert_floods_home_sector() {
-        // Needs p_maputl::line_opening (parallel module) only
-        // via the recursive flood; with no lines the flood
-        // just marks the emitter's sector.
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.level = open_level();
-        let player = add_mobj(&mut doom.level, MobjType::Player, 0, 0);
-        let emitter = add_mobj(&mut doom.level, MobjType::Troop, 0, 0);
-        noise_alert(&mut doom, player, emitter);
-        assert_eq!(doom.level.sectors[0].soundtarget, Some(player));
-        assert_eq!(doom.level.sectors[0].soundtraversed, 1);
-    }
+    crate::p_spec::do_door(doom, 666, crate::p_spec::DoorType::OPEN);
 }

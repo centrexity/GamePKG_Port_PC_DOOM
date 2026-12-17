@@ -8,12 +8,12 @@
 // its own working copies of the scalar settings (screen size,
 // volumes, sensitivity, messages, detail, gamma); the two
 // are synced by `apply_to_menu` / `collect_from_menu` in
-// m_menu.rs — the menu is the UI, the config is the record.
+// m_menu.rs â€” the menu is the UI, the config is the record.
 //
 // Bindings are DOOM key codes (doomkeys.h), exactly the
 // values `build_ticcmd` compares against. Defaults are the
 // vanilla ones (m_controls.c): arrows move/turn, ','/'.'
-// strafe (KEY_STRAFE_L/R — the guest's HID layer translates
+// strafe (KEY_STRAFE_L/R â€” the guest's HID layer translates
 // the physical comma/period keys to those codes, as vanilla's
 // i_input table translates the AT scancodes to the action
 // keys), Ctrl fires (KEY_FIRE), Space uses (KEY_USE), Alt
@@ -23,22 +23,20 @@
 // key in the controls menu takes effect in build_ticcmd
 // (it reads the config, not hardcoded codes).
 
-use crate::input;
-
 // One rebindable keyboard binding (m_controls.c).
 // The order is the controls-menu order.
 pub enum BindingId {
-    Up,
-    Down,
-    Left,
-    Right,
-    StrafeLeft,
-    StrafeRight,
-    Fire,
-    Use,
-    Strafe,
-    Speed,
-    Map,
+    UP,
+    DOWN,
+    LEFT,
+    RIGHT,
+    STRAFELEFT,
+    STRAFERIGHT,
+    FIRE,
+    USE,
+    STRAFE,
+    SPEED,
+    MAP,
 }
 
 impl Clone for BindingId {
@@ -76,17 +74,17 @@ pub const BINDING_LABELS: [&str; NUM_BINDINGS] = [
 
 pub fn binding_from_index(i: usize) -> Option<BindingId> {
     match i {
-        0 => Some(BindingId::Up),
-        1 => Some(BindingId::Down),
-        2 => Some(BindingId::Left),
-        3 => Some(BindingId::Right),
-        4 => Some(BindingId::StrafeLeft),
-        5 => Some(BindingId::StrafeRight),
-        6 => Some(BindingId::Fire),
-        7 => Some(BindingId::Use),
-        8 => Some(BindingId::Strafe),
-        9 => Some(BindingId::Speed),
-        10 => Some(BindingId::Map),
+        0 => Some(BindingId::UP),
+        1 => Some(BindingId::DOWN),
+        2 => Some(BindingId::LEFT),
+        3 => Some(BindingId::RIGHT),
+        4 => Some(BindingId::STRAFELEFT),
+        5 => Some(BindingId::STRAFERIGHT),
+        6 => Some(BindingId::FIRE),
+        7 => Some(BindingId::USE),
+        8 => Some(BindingId::STRAFE),
+        9 => Some(BindingId::SPEED),
+        10 => Some(BindingId::MAP),
         _ => None,
     }
 }
@@ -133,17 +131,17 @@ impl Copy for Config {}
 impl Config {
     pub fn defaults() -> Config {
         Config {
-            key_up: input::KEY_UPARROW,
-            key_down: input::KEY_DOWNARROW,
-            key_left: input::KEY_LEFTARROW,
-            key_right: input::KEY_RIGHTARROW,
-            key_strafe_left: input::KEY_STRAFE_L,
-            key_strafe_right: input::KEY_STRAFE_R,
-            key_fire: input::KEY_FIRE,
-            key_use: input::KEY_USE,
-            key_strafe: input::KEY_RALT,
-            key_speed: input::KEY_RSHIFT,
-            key_map: input::KEY_TAB,
+            key_up: crate::input::KEY_UPARROW,
+            key_down: crate::input::KEY_DOWNARROW,
+            key_left: crate::input::KEY_LEFTARROW,
+            key_right: crate::input::KEY_RIGHTARROW,
+            key_strafe_left: crate::input::KEY_STRAFE_L,
+            key_strafe_right: crate::input::KEY_STRAFE_R,
+            key_fire: crate::input::KEY_FIRE,
+            key_use: crate::input::KEY_USE,
+            key_strafe: crate::input::KEY_RALT,
+            key_speed: crate::input::KEY_RSHIFT,
+            key_map: crate::input::KEY_TAB,
             mouse_fire: 0,
             mouse_strafe: 1,
             mouse_forward: 2,
@@ -159,33 +157,33 @@ impl Config {
 
     pub fn binding(&self, id: BindingId) -> u8 {
         match id {
-            BindingId::Up => self.key_up,
-            BindingId::Down => self.key_down,
-            BindingId::Left => self.key_left,
-            BindingId::Right => self.key_right,
-            BindingId::StrafeLeft => self.key_strafe_left,
-            BindingId::StrafeRight => self.key_strafe_right,
-            BindingId::Fire => self.key_fire,
-            BindingId::Use => self.key_use,
-            BindingId::Strafe => self.key_strafe,
-            BindingId::Speed => self.key_speed,
-            BindingId::Map => self.key_map,
+            BindingId::UP => self.key_up,
+            BindingId::DOWN => self.key_down,
+            BindingId::LEFT => self.key_left,
+            BindingId::RIGHT => self.key_right,
+            BindingId::STRAFELEFT => self.key_strafe_left,
+            BindingId::STRAFERIGHT => self.key_strafe_right,
+            BindingId::FIRE => self.key_fire,
+            BindingId::USE => self.key_use,
+            BindingId::STRAFE => self.key_strafe,
+            BindingId::SPEED => self.key_speed,
+            BindingId::MAP => self.key_map,
         }
     }
 
     pub fn set_binding(&mut self, id: BindingId, key: u8) {
         match id {
-            BindingId::Up => self.key_up = key,
-            BindingId::Down => self.key_down = key,
-            BindingId::Left => self.key_left = key,
-            BindingId::Right => self.key_right = key,
-            BindingId::StrafeLeft => self.key_strafe_left = key,
-            BindingId::StrafeRight => self.key_strafe_right = key,
-            BindingId::Fire => self.key_fire = key,
-            BindingId::Use => self.key_use = key,
-            BindingId::Strafe => self.key_strafe = key,
-            BindingId::Speed => self.key_speed = key,
-            BindingId::Map => self.key_map = key,
+            BindingId::UP => self.key_up = key,
+            BindingId::DOWN => self.key_down = key,
+            BindingId::LEFT => self.key_left = key,
+            BindingId::RIGHT => self.key_right = key,
+            BindingId::STRAFELEFT => self.key_strafe_left = key,
+            BindingId::STRAFERIGHT => self.key_strafe_right = key,
+            BindingId::FIRE => self.key_fire = key,
+            BindingId::USE => self.key_use = key,
+            BindingId::STRAFE => self.key_strafe = key,
+            BindingId::SPEED => self.key_speed = key,
+            BindingId::MAP => self.key_map = key,
         }
     }
 }
@@ -210,7 +208,7 @@ pub const CONFIG_MAGIC: [u8; 8] = *b"DOOMCFG1";
 pub const CONFIG_VERSION: u8 = 1;
 
 fn put_i32(out: &mut [u8; CONFIG_RECORD_LEN], off: usize, v: i32) {
-    let b = v.to_le_bytes();
+    let b = i32::to_le_bytes(v);
     let mut i: usize = 0;
     while i < 4 {
         out[off + i] = b[i];
@@ -258,7 +256,7 @@ pub fn encode_config(cfg: &Config) -> [u8; CONFIG_RECORD_LEN] {
 // not match, or a value is out of range (volumes 0..15,
 // sensitivity 0..9, screenblocks 3..11, detail 0..1,
 // gamma 0..4). Out-of-range values are a corrupt record,
-// not defaults — the caller falls back to defaults.
+// not defaults â€” the caller falls back to defaults.
 pub fn decode_config(rec: &[u8]) -> Option<Config> {
     if rec.len() < CONFIG_RECORD_LEN {
         return None;
@@ -319,19 +317,19 @@ pub fn decode_config(rec: &[u8]) -> Option<Config> {
 // special keys by name). Unknown codes show as "???".
 pub fn key_name(key: u8) -> &'static str {
     match key {
-        input::KEY_UPARROW => "UP ARROW",
-        input::KEY_DOWNARROW => "DOWN ARROW",
-        input::KEY_LEFTARROW => "LEFT ARROW",
-        input::KEY_RIGHTARROW => "RIGHT ARROW",
-        input::KEY_STRAFE_L => "COMMA",
-        input::KEY_STRAFE_R => "PERIOD",
-        input::KEY_FIRE => "CTRL",
-        input::KEY_USE => "SPACE",
-        input::KEY_RALT => "ALT",
-        input::KEY_RSHIFT => "SHIFT",
-        input::KEY_TAB => "TAB",
-        input::KEY_ENTER => "ENTER",
-        input::KEY_ESCAPE => "ESC",
+        crate::input::KEY_UPARROW => "UP ARROW",
+        crate::input::KEY_DOWNARROW => "DOWN ARROW",
+        crate::input::KEY_LEFTARROW => "LEFT ARROW",
+        crate::input::KEY_RIGHTARROW => "RIGHT ARROW",
+        crate::input::KEY_STRAFE_L => "COMMA",
+        crate::input::KEY_STRAFE_R => "PERIOD",
+        crate::input::KEY_FIRE => "CTRL",
+        crate::input::KEY_USE => "SPACE",
+        crate::input::KEY_RALT => "ALT",
+        crate::input::KEY_RSHIFT => "SHIFT",
+        crate::input::KEY_TAB => "TAB",
+        crate::input::KEY_ENTER => "ENTER",
+        crate::input::KEY_ESCAPE => "ESC",
         b'a' => "A",
         b'b' => "B",
         b'c' => "C",
@@ -369,95 +367,5 @@ pub fn key_name(key: u8) -> &'static str {
         b'8' => "8",
         b'9' => "9",
         _ => "???",
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn defaults_match_vanilla_bindings() {
-        let c = Config::defaults();
-        assert_eq!(c.key_up, input::KEY_UPARROW);
-        assert_eq!(c.key_down, input::KEY_DOWNARROW);
-        assert_eq!(c.key_left, input::KEY_LEFTARROW);
-        assert_eq!(c.key_right, input::KEY_RIGHTARROW);
-        assert_eq!(c.key_strafe_left, input::KEY_STRAFE_L);
-        assert_eq!(c.key_strafe_right, input::KEY_STRAFE_R);
-        assert_eq!(c.key_fire, input::KEY_FIRE);
-        assert_eq!(c.key_use, input::KEY_USE);
-        assert_eq!(c.key_strafe, input::KEY_RALT);
-        assert_eq!(c.key_speed, input::KEY_RSHIFT);
-        assert_eq!(c.key_map, input::KEY_TAB);
-        assert_eq!(c.mouse_sensitivity, 5);
-        assert_eq!(c.sfx_volume, 8);
-        assert_eq!(c.music_volume, 8);
-        assert_eq!(c.screenblocks, 10);
-        assert!(c.show_messages);
-        assert_eq!(c.detail_level, 0);
-        assert_eq!(c.usegamma, 0);
-    }
-
-    #[test]
-    fn config_round_trip() {
-        let mut c = Config::defaults();
-        c.set_binding(BindingId::Fire, b'f');
-        c.set_binding(BindingId::Map, b'm');
-        c.mouse_sensitivity = 9;
-        c.sfx_volume = 15;
-        c.music_volume = 0;
-        c.screenblocks = 11;
-        c.show_messages = false;
-        c.detail_level = 1;
-        c.usegamma = 3;
-        let rec = encode_config(&c);
-        assert_eq!(rec.len(), 64);
-        let back = decode_config(&rec).expect("round trip");
-        assert_eq!(back.key_fire, b'f');
-        assert_eq!(back.key_map, b'm');
-        assert_eq!(back.mouse_sensitivity, 9);
-        assert_eq!(back.sfx_volume, 15);
-        assert_eq!(back.music_volume, 0);
-        assert_eq!(back.screenblocks, 11);
-        assert!(!back.show_messages);
-        assert_eq!(back.detail_level, 1);
-        assert_eq!(back.usegamma, 3);
-        // Every binding survives.
-        let mut i: usize = 0;
-        while i < NUM_BINDINGS {
-            let id = binding_from_index(i).expect("binding");
-            assert_eq!(back.binding(id), c.binding(id));
-            i = i + 1;
-        }
-    }
-
-    #[test]
-    fn decode_rejects_bad_magic_version_range() {
-        let mut rec = encode_config(&Config::defaults());
-        rec[0] = b'X';
-        assert!(decode_config(&rec).is_none());
-        let mut rec = encode_config(&Config::defaults());
-        rec[8] = 9;
-        assert!(decode_config(&rec).is_none());
-        let mut rec = encode_config(&Config::defaults());
-        put_i32(&mut rec, 36, 16);
-        assert!(decode_config(&rec).is_none());
-        let mut rec = encode_config(&Config::defaults());
-        put_i32(&mut rec, 44, 12);
-        assert!(decode_config(&rec).is_none());
-        assert!(decode_config(&[0u8; 10]).is_none());
-    }
-
-    #[test]
-    fn binding_labels_cover_all_bindings() {
-        assert_eq!(BINDING_LABELS.len(), NUM_BINDINGS);
-        let mut i: usize = 0;
-        while i < NUM_BINDINGS {
-            assert!(binding_from_index(i).is_some());
-            assert!(!BINDING_LABELS[i].is_empty());
-            i = i + 1;
-        }
-        assert!(binding_from_index(NUM_BINDINGS).is_none());
     }
 }

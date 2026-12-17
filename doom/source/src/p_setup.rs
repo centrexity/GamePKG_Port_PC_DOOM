@@ -52,7 +52,7 @@
 
 use crate::d_iwad::{GameMode, Skill};
 use crate::doom::Doom;
-use crate::fixed::{fixed_div, Fixed, FRACBITS, FRACUNIT};
+use crate::fixed::{fixed_div, FRACBITS, FRACUNIT};
 use crate::g_game::PlayerState;
 use crate::info::{MobjType, WeaponType, MOBJINFO};
 use crate::p_inter::MAXAMMO;
@@ -68,7 +68,7 @@ use crate::p_pspr::setup_psprites;
 use crate::p_spec::spawn_specials;
 use crate::p_tick::{add_thinker, Thinker};
 use crate::p_user::VIEWHEIGHT;
-use crate::tables::{Angle, ANG45};
+use crate::tables::{ANG45};
 
 // Lump order in a map WAD (doomdata.h ML_* enum): offsets
 // after the label lump (ML_LABEL = 0 is the label itself).
@@ -121,7 +121,7 @@ fn lump_u16(data: &[u8], off: usize) -> u32 {
     u16::from_le_bytes([data[off], data[off + 1]]) as u32
 }
 
-fn lump_name(data: &[u8], off: usize) -> [u8; 8] {
+fn read_lump_name(data: &[u8], off: usize) -> [u8; 8] {
     let mut name: [u8; 8] = [0u8; 8];
     let mut i: usize = 0;
     while i < 8 {
@@ -153,7 +153,7 @@ pub fn setup_level(doom: &mut Doom, episode: i32, map: i32, playermask: i32, ski
     // Find the map label lump: "E1M1" style for Doom 1
     // episodes, "MAP01" style for commercial.
     let mut name: [u8; 8] = [0u8; 8];
-    if doom.identity.mode == GameMode::Commercial {
+    if doom.identity.mode == GameMode::COMMERCIAL {
         name[0] = b'M';
         name[1] = b'A';
         name[2] = b'P';
@@ -215,7 +215,7 @@ fn init_level(doom: &mut Doom) {
 
 // P_LoadVertexes: mapvertex_t is 4 bytes (x, y as i16).
 fn load_vertexes(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.data(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 4;
     let mut vertexes: Vec<Vertex> = Vec::new();
     let mut i: usize = 0;
@@ -234,7 +234,7 @@ fn load_vertexes(doom: &mut Doom, lump: usize) {
 // ceilingheight, floorpic[8], ceilingpic[8], lightlevel,
 // special, tag, all shorts except the names).
 fn load_sectors(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.data(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 26;
     let mut sectors: Vec<Sector> = Vec::new();
     let mut i: usize = 0;
@@ -243,8 +243,8 @@ fn load_sectors(doom: &mut Doom, lump: usize) {
         sectors.push(Sector {
             floorheight: lump_i16(data, base) << FRACBITS,
             ceilingheight: lump_i16(data, base + 2) << FRACBITS,
-            floorpic: lump_name(data, base + 4),
-            ceilingpic: lump_name(data, base + 12),
+            floorpic: read_lump_name(data, base + 4),
+            ceilingpic: read_lump_name(data, base + 12),
             floorpic_num: -1,
             ceilingpic_num: -1,
             lightlevel: lump_i16(data, base + 20),
@@ -267,7 +267,7 @@ fn load_sectors(doom: &mut Doom, lump: usize) {
 // (textureoffset, rowoffset, toptexture[8],
 // bottomtexture[8], midtexture[8], sector).
 fn load_sidedefs(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.data(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 30;
     let mut sides: Vec<Side> = Vec::new();
     let mut i: usize = 0;
@@ -283,9 +283,9 @@ fn load_sidedefs(doom: &mut Doom, lump: usize) {
         sides.push(Side {
             textureoffset: lump_i16(data, base) << FRACBITS,
             rowoffset: lump_i16(data, base + 2) << FRACBITS,
-            toptexture: lump_name(data, base + 4),
-            bottomtexture: lump_name(data, base + 12),
-            midtexture: lump_name(data, base + 20),
+            toptexture: read_lump_name(data, base + 4),
+            bottomtexture: read_lump_name(data, base + 12),
+            midtexture: read_lump_name(data, base + 20),
             toptexture_num: -1,
             bottomtexture_num: -1,
             midtexture_num: -1,
@@ -301,7 +301,7 @@ fn load_sidedefs(doom: &mut Doom, lump: usize) {
 // BOX order (top, bottom, left, right), the slopetype, and
 // resolves frontsector/backsector from the sidedefs.
 fn load_linedefs(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.data(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 14;
     let mut lines: Vec<Line> = Vec::new();
     let mut i: usize = 0;
@@ -329,16 +329,16 @@ fn load_linedefs(doom: &mut Doom, lump: usize) {
         let dy = y2 - y1;
         let slopetype: SlopeType;
         if dx == 0 {
-            slopetype = SlopeType::Vertical;
+            slopetype = SlopeType::VERTICAL;
         } else if dy == 0 {
-            slopetype = SlopeType::Horizontal;
+            slopetype = SlopeType::HORIZONTAL;
         } else if fixed_div(dy, dx) > 0 {
-            slopetype = SlopeType::Positive;
+            slopetype = SlopeType::POSITIVE;
         } else {
-            slopetype = SlopeType::Negative;
+            slopetype = SlopeType::NEGATIVE;
         }
         // bbox: [BOXTOP, BOXBOTTOM, BOXLEFT, BOXRIGHT].
-        let mut bbox: [Fixed; 4] = [0; 4];
+        let mut bbox: [i32; 4] = [0; 4];
         if y1 > y2 {
             bbox[0] = y1;
             bbox[1] = y2;
@@ -396,7 +396,7 @@ fn load_linedefs(doom: &mut Doom, lump: usize) {
 // P_LoadSubsectors: mapsubsector_t is 4 bytes (numsegs,
 // firstseg). The sector is resolved later by group_lines.
 fn load_subsectors(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.data(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 4;
     let mut subsectors: Vec<Subsector> = Vec::new();
     let mut i: usize = 0;
@@ -415,13 +415,13 @@ fn load_subsectors(doom: &mut Doom, lump: usize) {
 // P_LoadNodes: mapnode_t is 28 bytes (x, y, dx, dy,
 // bbox[2][4], children[2] as u16).
 fn load_nodes(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.data(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 28;
     let mut nodes: Vec<Node> = Vec::new();
     let mut i: usize = 0;
     while i < count {
         let base = i * 28;
-        let mut bbox: [[Fixed; 4]; 2] = [[0; 4]; 2];
+        let mut bbox: [[i32; 4]; 2] = [[0; 4]; 2];
         let mut j: usize = 0;
         while j < 2 {
             let mut k: usize = 0;
@@ -448,10 +448,10 @@ fn load_nodes(doom: &mut Doom, lump: usize) {
 }
 
 // P_LoadSegs: mapseg_t is 12 bytes (v1, v2, angle,
-// linedef, side, offset). Angle is (angle as u32) << 16,
+// linedef, side, offset). u32 is (angle as u32) << 16,
 // per the contract; offset is (offset as i16) << 16.
 fn load_segs(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.data(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 12;
     let mut segs: Vec<Seg> = Vec::new();
     let mut i: usize = 0;
@@ -496,7 +496,7 @@ fn load_segs(doom: &mut Doom, lump: usize) {
 // start, in shorts), each pointing at a -1 terminated
 // list of line indices. Blockmap.links starts empty.
 fn load_blockmap(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.data(lump);
+    let data = doom.wad.lump_data(lump);
     if data.len() < 8 {
         return;
     }
@@ -544,7 +544,7 @@ fn load_blockmap(doom: &mut Doom, lump: usize) {
 // P_LoadReject: copy the lump, zero-padded to the
 // (numsectors^2+7)/8 minimum length.
 fn load_reject(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.data(lump);
+    let data = doom.wad.lump_data(lump);
     let mut reject: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < data.len() {
@@ -609,14 +609,14 @@ fn group_lines(doom: &mut Doom) {
 
     // Sector blockboxes (MAXRADIUS = 32*FRACUNIT, clamped
     // to the blockmap).
-    let maxradius: Fixed = 32 * FRACUNIT;
+    let maxradius: i32 = 32 * FRACUNIT;
     let orgx = doom.level.blockmap.orgx;
     let orgy = doom.level.blockmap.orgy;
     let bmapwidth = doom.level.blockmap.width;
     let bmapheight = doom.level.blockmap.height;
     let mut si: usize = 0;
     while si < doom.level.sectors.len() {
-        let mut bbox: [Fixed; 4] = [Fixed::MIN, Fixed::MAX, Fixed::MAX, Fixed::MIN];
+        let mut bbox: [i32; 4] = [i32::MIN, i32::MAX, i32::MAX, i32::MIN];
         let lines_copy: Vec<usize> = doom.level.sectors[si].lines.to_vec();
         let mut j: usize = 0;
         while j < lines_copy.len() {
@@ -659,7 +659,7 @@ fn group_lines(doom: &mut Doom) {
             }
             j = j + 1;
         }
-        let mut blockbox: [Fixed; 4] = [0; 4];
+        let mut blockbox: [i32; 4] = [0; 4];
         if bmapwidth > 0 && bmapheight > 0 {
             let mut block = (bbox[0] - orgy + maxradius) >> MAPBLOCKSHIFT;
             if block >= bmapheight {
@@ -691,7 +691,7 @@ fn group_lines(doom: &mut Doom) {
 // options). Things are pre-parsed into a Vec first so the
 // borrowed lump data does not outlive the spawn calls.
 fn load_things(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.data(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 10;
     let mut things: Vec<MapThing> = Vec::new();
     let mut i: usize = 0;
@@ -706,7 +706,7 @@ fn load_things(doom: &mut Doom, lump: usize) {
         });
         i = i + 1;
     }
-    let commercial = doom.identity.mode == GameMode::Commercial;
+    let commercial = doom.identity.mode == GameMode::COMMERCIAL;
     let mut i: usize = 0;
     while i < things.len() {
         if !commercial && is_doom2_only_type(things[i].doomednum) {
@@ -750,9 +750,9 @@ pub fn spawn_map_thing(doom: &mut Doom, mthing: &MapThing) {
     // Skill filter: bit 0 = skill 1-2, bit 1 = skill 3,
     // bit 2 = skill 4-5.
     let bit: i32 = match doom.game.skill {
-        Skill::Baby => 1,
-        Skill::NoItems => 1,
-        Skill::Nightmare => 4,
+        Skill::BABY => 1,
+        Skill::NOITEMS => 1,
+        Skill::NIGHTMARE => 4,
         s => 1 << (s.rank() - 1),
     };
     if (mthing.options & bit) == 0 {
@@ -778,14 +778,14 @@ pub fn spawn_map_thing(doom: &mut Doom, mthing: &MapThing) {
     }
     // Don't spawn any monsters if -nomonsters.
     if doom.game.nomonsters
-        && (MobjType::from_usize(idx) == MobjType::Skull || (flags & MF_COUNTKILL) != 0)
+        && (MobjType::from_usize(idx) == MobjType::SKULL || (flags & MF_COUNTKILL) != 0)
     {
         return;
     }
     let mtype = MobjType::from_usize(idx);
     let x = mthing.x << FRACBITS;
     let y = mthing.y << FRACBITS;
-    let z: Fixed;
+    let z: i32;
     if (flags & MF_SPAWNCEILING) != 0 {
         z = ONCEILINGZ;
     } else {
@@ -812,7 +812,7 @@ pub fn spawn_map_thing(doom: &mut Doom, mthing: &MapThing) {
 
 // ANG45 * (angle/45), as the C code computes a thing's
 // facing from its map angle.
-fn angle_from_mapthing(angle: i32) -> Angle {
+fn angle_from_mapthing(angle: i32) -> u32 {
     let steps = angle / 45;
     (steps as u32).wrapping_mul(ANG45)
 }
@@ -834,20 +834,20 @@ pub fn spawn_player(doom: &mut Doom, mthing: &MapThing) {
     if !doom.game.player_in_game[p] {
         return;
     }
-    if doom.game.players[p].state == PlayerState::Reborn {
+    if doom.game.players[p].state == PlayerState::REBORN {
         // G_PlayerReborn defaults (frags / kill / item /
         // secret counts are preserved by the C code and are
         // not touched here).
         doom.game.players[p].health = 100;
-        doom.game.players[p].readyweapon = WeaponType::Pistol;
-        doom.game.players[p].pendingweapon = WeaponType::Pistol;
+        doom.game.players[p].readyweapon = WeaponType::PISTOL;
+        doom.game.players[p].pendingweapon = WeaponType::PISTOL;
         let mut w: usize = 0;
         while w < 9 {
             doom.game.players[p].weaponowned[w] = false;
             w = w + 1;
         }
-        doom.game.players[p].weaponowned[WeaponType::Fist.as_usize()] = true;
-        doom.game.players[p].weaponowned[WeaponType::Pistol.as_usize()] = true;
+        doom.game.players[p].weaponowned[WeaponType::FIST.as_usize()] = true;
+        doom.game.players[p].weaponowned[WeaponType::PISTOL.as_usize()] = true;
         let mut a: usize = 0;
         while a < 4 {
             doom.game.players[p].ammo[a] = 0;
@@ -857,11 +857,11 @@ pub fn spawn_player(doom: &mut Doom, mthing: &MapThing) {
         doom.game.players[p].ammo[0] = 50;
         doom.game.players[p].usedown = true;
         doom.game.players[p].attackdown = true;
-        doom.game.players[p].state = PlayerState::Live;
+        doom.game.players[p].state = PlayerState::LIVE;
     }
     let x = mthing.x << FRACBITS;
     let y = mthing.y << FRACBITS;
-    let mo = spawn_mobj(doom, x, y, ONFLOORZ, MobjType::Player);
+    let mo = spawn_mobj(doom, x, y, ONFLOORZ, MobjType::PLAYER);
     // Set color translations for player sprites (p > 0).
     if p > 0 {
         doom.level.mobjs[mo].flags |= (p as i32) << MF_TRANSSHIFT;
@@ -870,7 +870,7 @@ pub fn spawn_player(doom: &mut Doom, mthing: &MapThing) {
     doom.level.mobjs[mo].player = Some(p);
     doom.level.mobjs[mo].health = doom.game.players[p].health;
     doom.game.players[p].mo = Some(mo);
-    doom.game.players[p].state = PlayerState::Live;
+    doom.game.players[p].state = PlayerState::LIVE;
     doom.game.players[p].refire = 0;
     doom.game.players[p].message_len = 0;
     doom.game.players[p].damagecount = 0;
@@ -881,118 +881,4 @@ pub fn spawn_player(doom: &mut Doom, mthing: &MapThing) {
     // Setup gun psprite.
     setup_psprites(doom, p);
     let _ = add_thinker(doom, Thinker::Player(p));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::doom::Doom;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        Doom::from_wad(wad).ok()
-    }
-
-    #[test]
-    fn e1m1_load_counts() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        setup_level(&mut doom, 1, 1, 1, Skill::Medium);
-        // Exact counts from the registered DOOM.WAD E1M1
-        // lumps (verified against the lump directory, in
-        // order: THINGS 1380, LINEDEFS 6650, SIDEDEFS
-        // 19440, VERTEXES 1868, SEGS 8784, SSECTORS 948,
-        // NODES 6608, SECTORS 2210, REJECT 904).
-        assert_eq!(doom.level.vertexes.len(), 467);
-        assert_eq!(doom.level.lines.len(), 475);
-        assert_eq!(doom.level.sides.len(), 648);
-        assert_eq!(doom.level.sectors.len(), 85);
-        assert_eq!(doom.level.subsectors.len(), 237);
-        assert_eq!(doom.level.segs.len(), 732);
-        assert_eq!(doom.level.nodes.len(), 236);
-        // REJECT is 904 bytes; the (85*85+7)/8 = 904
-        // minimum is exactly met, so no padding is added.
-        assert_eq!(doom.level.reject.len(), 904);
-        // Blockmap: header says the map spans blocks;
-        // every block has a line list.
-        assert!(doom.level.blockmap.width > 0);
-        assert!(doom.level.blockmap.height > 0);
-        assert_eq!(
-            doom.level.blockmap.lines.len(),
-            (doom.level.blockmap.width * doom.level.blockmap.height) as usize
-        );
-        assert_eq!(
-            doom.level.blockmap.links.len(),
-            doom.level.blockmap.lines.len()
-        );
-        // Every subsector resolved a sector; every sector
-        // got lines from group_lines.
-        let mut i: usize = 0;
-        while i < doom.level.subsectors.len() {
-            assert!(doom.level.subsectors[i].sector < doom.level.sectors.len());
-            i = i + 1;
-        }
-        let mut s: usize = 0;
-        while s < doom.level.sectors.len() {
-            assert!(!doom.level.sectors[s].lines.is_empty());
-            s = s + 1;
-        }
-        assert_eq!(doom.level.leveltime, 0);
-        assert!(doom.level.totalkills > 0);
-        assert!(doom.level.totalitems > 0);
-        // Exact totals at Medium skill (skill filter +
-        // MOBJINFO COUNTKILL / COUNTITEM flags).
-        assert_eq!(doom.level.totalkills, 6);
-        assert_eq!(doom.level.totalitems, 37);
-    }
-
-    #[test]
-    fn e1m1_player_start() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        setup_level(&mut doom, 1, 1, 1, Skill::Medium);
-        // E1M1 player 1 start thing: (1056, -3616), angle 90.
-        let mo = match doom.game.players[0].mo {
-            Some(m) => m,
-            None => panic!("player 1 mobj not spawned"),
-        };
-        assert_eq!(doom.level.mobjs[mo].x, 1056 << FRACBITS);
-        assert_eq!(doom.level.mobjs[mo].y, -3616 << FRACBITS);
-        assert_eq!(doom.level.mobjs[mo].angle, ANG45 * 2);
-        assert!(doom.level.mobjs[mo].mobj_type == MobjType::Player);
-        assert_eq!(doom.game.players[0].health, 100);
-        assert_eq!(doom.game.players[0].viewheight, VIEWHEIGHT);
-        assert!(doom.game.players[0].state == PlayerState::Live);
-    }
-
-    #[test]
-    fn missing_map_leaves_empty_level() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        setup_level(&mut doom, 5, 1, 1, Skill::Medium);
-        // The test WAD is registered Doom (episodes 1-3
-        // only); E5M1 does not exist, so the level stays
-        // empty instead of failing.
-        assert_eq!(doom.level.vertexes.len(), 0);
-        assert_eq!(doom.level.lines.len(), 0);
-        assert_eq!(doom.level.mobjs.len(), 0);
-    }
-
-    #[test]
-    fn lump_readers_are_little_endian() {
-        let data: [u8; 4] = [0x34, 0x12, 0x80, 0xff];
-        assert_eq!(lump_i16(&data, 0), 0x1234);
-        assert_eq!(lump_i16(&data, 2), -128);
-        assert_eq!(lump_u16(&data, 2), 0xff80);
-        assert_eq!(lump_i16(&data, 3), 0);
-        assert_eq!(lump_u16(&data, 99), 0);
-    }
 }

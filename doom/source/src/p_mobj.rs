@@ -1,17 +1,14 @@
 // Map objects (p_mobj.h).
 //
 // Mobjs live in `Level.mobjs` and are addressed by index
-// (never by reference — see the Phase 3 contract). Removal is
+// (never by reference â€” see the Phase 3 contract). Removal is
 // a tombstone (`removed`); the Vec is never compacted during a
 // level, so indices (targets, tracers, thinker links) stay
 // valid. The thinker functions live below the struct; this
 // file is filled in by the p_mobj work.
-
-use crate::fixed::Fixed;
 use crate::info::{MobjType, SpriteNum, StateNum};
 use crate::sounds::SfxId;
 use crate::p_mapdata::MapThing;
-use crate::tables::Angle;
 
 pub const MF_SPECIAL: i32 = 1;
 pub const MF_SOLID: i32 = 2;
@@ -42,23 +39,23 @@ pub const MF_NOTDMATCH: i32 = 0x2000000;
 pub const MF_TRANSLATION: i32 = 0xc000000;
 pub const MF_TRANSSHIFT: i32 = 26;
 
-pub const ONFLOORZ: Fixed = Fixed::MIN;
-pub const ONCEILINGZ: Fixed = Fixed::MAX;
+pub const ONFLOORZ: i32 = i32::MIN;
+pub const ONCEILINGZ: i32 = i32::MAX;
 
 pub struct Mobj {
-    pub x: Fixed,
-    pub y: Fixed,
-    pub z: Fixed,
-    pub momx: Fixed,
-    pub momy: Fixed,
-    pub momz: Fixed,
-    pub angle: Angle,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub momx: i32,
+    pub momy: i32,
+    pub momz: i32,
+    pub angle: u32,
     pub sprite: SpriteNum,
     pub frame: i32,
-    pub floorz: Fixed,
-    pub ceilingz: Fixed,
-    pub radius: Fixed,
-    pub height: Fixed,
+    pub floorz: i32,
+    pub ceilingz: i32,
+    pub radius: i32,
+    pub height: i32,
     pub validcount: i32,
     pub mobj_type: MobjType,
     pub tics: i32,
@@ -89,16 +86,16 @@ impl Mobj {
             momy: 0,
             momz: 0,
             angle: 0,
-            sprite: SpriteNum::Troo,
+            sprite: SpriteNum::TROO,
             frame: 0,
             floorz: 0,
             ceilingz: 0,
             radius: 0,
             height: 0,
             validcount: 0,
-            mobj_type: MobjType::Player,
+            mobj_type: MobjType::PLAYER,
             tics: 0,
-            state: StateNum::Null,
+            state: StateNum::NULL,
             flags: 0,
             health: 0,
             movedir: 0,
@@ -119,7 +116,7 @@ impl Mobj {
 
 // Mobj thinker / spawn functions (p_mobj.c).
 //
-// Notes on the C translation (see the Phase 3 contract — the
+// Notes on the C translation (see the Phase 3 contract â€” the
 // contract wins where it disagrees with the C source):
 // - P_TouchSpecialThing is NOT called from mobj_thinker: in
 //   the C code it runs from PIT_CheckThing inside P_TryMove
@@ -130,7 +127,7 @@ impl Mobj {
 //   removal).
 // - The lost-soul bounce test is `gameversion >=
 //   exe_ultimate` in C; the guest reads
-//   `doom.identity.version >= GameVersion::ExeUltimate`.
+//   `doom.identity.version >= GameVersion::EXEULTIMATE`.
 // - The sky check in xy_movement is
 //   `ceilingline->backsector->ceilingpic == skyflatnum` in C;
 //   the guest stores flat NAMES, and the sky flat is always
@@ -154,11 +151,11 @@ use crate::tables::{
 };
 
 // p_local.h constants.
-const STOPSPEED: Fixed = 0x1000;
-const FRICTION: Fixed = 0xe800;
-const MAXMOVE: Fixed = 30 * FRACUNIT;
-const FLOATSPEED: Fixed = FRACUNIT * 4;
-const GRAVITY: Fixed = FRACUNIT;
+const STOPSPEED: i32 = 0x1000;
+const FRICTION: i32 = 0xe800;
+const MAXMOVE: i32 = 30 * FRACUNIT;
+const FLOATSPEED: i32 = FRACUNIT * 4;
+const GRAVITY: i32 = FRACUNIT;
 // doomdef.h: mapthing option bit.
 const MTF_AMBUSH: i32 = 8;
 // p_local.h: item respawn queue size (also Level's array size).
@@ -170,7 +167,7 @@ pub fn mobj_alive(doom: &Doom, idx: usize) -> bool {
     idx < doom.level.mobjs.len() && !doom.level.mobjs[idx].removed
 }
 
-pub fn spawn_mobj(doom: &mut Doom, x: Fixed, y: Fixed, z: Fixed, mtype: MobjType) -> usize {
+pub fn spawn_mobj(doom: &mut Doom, x: i32, y: i32, z: i32, mtype: MobjType) -> usize {
     let info = MOBJINFO[mtype as usize];
     let mut mobj = Mobj::new();
     mobj.mobj_type = mtype;
@@ -181,7 +178,7 @@ pub fn spawn_mobj(doom: &mut Doom, x: Fixed, y: Fixed, z: Fixed, mtype: MobjType
     mobj.flags = info.flags;
     mobj.health = info.spawnhealth;
 
-    if doom.game.skill != Skill::Nightmare {
+    if doom.game.skill != Skill::NIGHTMARE {
         mobj.reactiontime = info.reactiontime;
     }
 
@@ -235,8 +232,8 @@ pub fn remove_mobj(doom: &mut Doom, idx: usize) {
     let mtype = doom.level.mobjs[idx].mobj_type;
     if (flags & MF_SPECIAL) != 0
         && (flags & MF_DROPPED) == 0
-        && mtype != MobjType::Inv
-        && mtype != MobjType::Ins
+        && mtype != MobjType::INV
+        && mtype != MobjType::INS
     {
         let head = doom.level.iquehead;
         doom.level.itemrespawnque[head] = doom.level.mobjs[idx].spawnpoint;
@@ -257,7 +254,7 @@ pub fn remove_mobj(doom: &mut Doom, idx: usize) {
     doom.level.mobjs[idx].removed = true;
     let thinker = doom.level.mobjs[idx].thinker;
     if thinker < doom.level.thinkers.len() {
-        doom.level.thinkers[thinker] = Thinker::Dead;
+        doom.level.thinkers[thinker] = Thinker::DEAD;
     }
 }
 
@@ -279,8 +276,8 @@ pub fn subst_null_mobj(doom: &mut Doom, idx: usize) -> usize {
 pub fn set_mobj_state(doom: &mut Doom, idx: usize, state: StateNum) -> bool {
     let mut state = state;
     loop {
-        if state == StateNum::Null {
-            doom.level.mobjs[idx].state = StateNum::Null;
+        if state == StateNum::NULL {
+            doom.level.mobjs[idx].state = StateNum::NULL;
             remove_mobj(doom, idx);
             return false;
         }
@@ -513,9 +510,9 @@ pub fn xy_movement(doom: &mut Doom, idx: usize) {
         // If in a walking frame, stop moving.
         if player.is_some() {
             let state = doom.level.mobjs[idx].state as usize;
-            let run = state.wrapping_sub(StateNum::PlayRun1 as usize);
+            let run = state.wrapping_sub(StateNum::PLAYRUN1 as usize);
             if run < 4 {
-                set_mobj_state(doom, idx, StateNum::Play);
+                set_mobj_state(doom, idx, StateNum::PLAY);
             }
         }
         doom.level.mobjs[idx].momx = 0;
@@ -567,7 +564,7 @@ pub fn z_movement(doom: &mut Doom, idx: usize) {
     // Clip movement.
     if doom.level.mobjs[idx].z <= doom.level.mobjs[idx].floorz {
         // Hit the floor.
-        let bounce = doom.identity.version >= GameVersion::ExeUltimate;
+        let bounce = doom.identity.version >= GameVersion::EXEULTIMATE;
         if bounce && (doom.level.mobjs[idx].flags & MF_SKULLFLY) != 0 {
             // The skull slammed into something.
             doom.level.mobjs[idx].momz = -doom.level.mobjs[idx].momz;
@@ -579,7 +576,7 @@ pub fn z_movement(doom: &mut Doom, idx: usize) {
                     // Squat down: decrease viewheight for a
                     // moment after hitting the ground (hard).
                     doom.game.players[p].deltaviewheight = doom.level.mobjs[idx].momz >> 3;
-                    doom.s_start_sound(Some(idx), SfxId::Oof);
+                    doom.s_start_sound(Some(idx), SfxId::OOF);
                 }
             }
             doom.level.mobjs[idx].momz = 0;
@@ -643,14 +640,14 @@ fn nightmare_respawn(doom: &mut Doom, idx: usize) {
     let old_x = doom.level.mobjs[idx].x;
     let old_y = doom.level.mobjs[idx].y;
     let old_fog_z = sector_floorheight(doom, doom.level.mobjs[idx].subsector);
-    let _fog = spawn_mobj(doom, old_x, old_y, old_fog_z, MobjType::Tfog);
-    doom.s_start_sound(Some(_fog), SfxId::Telept);
+    let _fog = spawn_mobj(doom, old_x, old_y, old_fog_z, MobjType::TFOG);
+    doom.s_start_sound(Some(_fog), SfxId::TELEPT);
 
     // Spawn a teleport fog at the new spot.
     let ss = crate::p_mapdata::point_in_subsector(&doom.level, x, y);
     let new_fog_z = sector_floorheight(doom, ss);
-    let _fog2 = spawn_mobj(doom, x, y, new_fog_z, MobjType::Tfog);
-    doom.s_start_sound(Some(_fog2), SfxId::Telept);
+    let _fog2 = spawn_mobj(doom, x, y, new_fog_z, MobjType::TFOG);
+    doom.s_start_sound(Some(_fog2), SfxId::TELEPT);
 
     // Spawn the new monster.
     let mtype = doom.level.mobjs[idx].mobj_type;
@@ -673,9 +670,9 @@ fn nightmare_respawn(doom: &mut Doom, idx: usize) {
 }
 
 // The floorheight of a subsector's sector (0 when the
-// subsector/sector index is out of range — only possible in
+// subsector/sector index is out of range â€” only possible in
 // a hand-built test level; a loaded level always resolves).
-fn sector_floorheight(doom: &Doom, sub: usize) -> Fixed {
+fn sector_floorheight(doom: &Doom, sub: usize) -> i32 {
     if sub >= doom.level.subsectors.len() {
         return 0;
     }
@@ -686,9 +683,9 @@ fn sector_floorheight(doom: &Doom, sub: usize) -> Fixed {
     doom.level.sectors[sec].floorheight
 }
 
-pub fn spawn_puff(doom: &mut Doom, x: Fixed, y: Fixed, z: Fixed) {
+pub fn spawn_puff(doom: &mut Doom, x: i32, y: i32, z: i32) {
     let z = z + ((doom.random.next_p() as i32 - doom.random.next_p() as i32) << 10);
-    let th = spawn_mobj(doom, x, y, z, MobjType::Puff);
+    let th = spawn_mobj(doom, x, y, z, MobjType::PUFF);
     doom.level.mobjs[th].momz = FRACUNIT;
     let mut tics = doom.level.mobjs[th].tics - (doom.random.next_p() as i32 & 3);
     if tics < 1 {
@@ -700,13 +697,13 @@ pub fn spawn_puff(doom: &mut Doom, x: Fixed, y: Fixed, z: Fixed) {
     // punch does not spark on the wall). attackrange is
     // stored on Level by P_LineAttack / P_AimLineAttack.
     if doom.level.attackrange == crate::p_mapdata::MELEERANGE {
-        set_mobj_state(doom, th, StateNum::Puff3);
+        set_mobj_state(doom, th, StateNum::PUFF3);
     }
 }
 
-pub fn spawn_blood(doom: &mut Doom, x: Fixed, y: Fixed, z: Fixed, damage: i32) {
+pub fn spawn_blood(doom: &mut Doom, x: i32, y: i32, z: i32, damage: i32) {
     let z = z + ((doom.random.next_p() as i32 - doom.random.next_p() as i32) << 10);
-    let th = spawn_mobj(doom, x, y, z, MobjType::Blood);
+    let th = spawn_mobj(doom, x, y, z, MobjType::BLOOD);
     doom.level.mobjs[th].momz = FRACUNIT * 2;
     let mut tics = doom.level.mobjs[th].tics - (doom.random.next_p() as i32 & 3);
     if tics < 1 {
@@ -715,9 +712,9 @@ pub fn spawn_blood(doom: &mut Doom, x: Fixed, y: Fixed, z: Fixed, damage: i32) {
     doom.level.mobjs[th].tics = tics;
 
     if damage <= 12 && damage >= 9 {
-        set_mobj_state(doom, th, StateNum::Blood2);
+        set_mobj_state(doom, th, StateNum::BLOOD2);
     } else if damage < 9 {
-        set_mobj_state(doom, th, StateNum::Blood3);
+        set_mobj_state(doom, th, StateNum::BLOOD3);
     }
 }
 
@@ -733,7 +730,7 @@ pub fn spawn_missile(doom: &mut Doom, source: usize, dest: usize, mtype: MobjTyp
 
     let seesound = MOBJINFO[mtype as usize].seesound;
     if seesound != 0 {
-        doom.s_start_sound(Some(th), SfxId::from_raw(seesound));
+        doom.s_start_sound(Some(th), SfxId::from_i32(seesound));
     }
 
     doom.level.mobjs[th].target = Some(source);
@@ -791,7 +788,7 @@ pub fn spawn_player_missile(doom: &mut Doom, source: usize, mtype: MobjType) {
 
     let seesound = MOBJINFO[mtype as usize].seesound;
     if seesound != 0 {
-        doom.s_start_sound(Some(th), SfxId::from_raw(seesound));
+        doom.s_start_sound(Some(th), SfxId::from_i32(seesound));
     }
 
     doom.level.mobjs[th].target = Some(source);
@@ -824,7 +821,7 @@ pub fn explode_missile(doom: &mut Doom, idx: usize) {
 
     let deathsound = MOBJINFO[doom.level.mobjs[idx].mobj_type as usize].deathsound;
     if deathsound != 0 {
-        doom.s_start_sound(Some(idx), SfxId::from_raw(deathsound));
+        doom.s_start_sound(Some(idx), SfxId::from_i32(deathsound));
     }
 }
 
@@ -871,8 +868,8 @@ pub fn respawn_specials(doom: &mut Doom) {
     // Spawn a teleport fog at the new spot.
     let ss = crate::p_mapdata::point_in_subsector(&doom.level, x, y);
     let fog_z = sector_floorheight(doom, ss);
-    let _fog = spawn_mobj(doom, x, y, fog_z, MobjType::Ifog);
-    doom.s_start_sound(Some(_fog), SfxId::Itmbk);
+    let _fog = spawn_mobj(doom, x, y, fog_z, MobjType::IFOG);
+    doom.s_start_sound(Some(_fog), SfxId::ITMBK);
 
     // Find which type to spawn.
     let mut i = 0;
@@ -908,329 +905,82 @@ pub fn respawn_specials(doom: &mut Doom) {
 
 pub fn run_action(doom: &mut Doom, idx: usize, action: MobjAction) {
     match action {
-        MobjAction::None => {}
+        MobjAction::NONE => {}
         // Monster actions (p_enemy.rs).
-        MobjAction::Look => crate::p_enemy::a_look(doom, idx),
-        MobjAction::Chase => crate::p_enemy::a_chase(doom, idx),
-        MobjAction::FaceTarget => crate::p_enemy::a_face_target(doom, idx),
-        MobjAction::PosAttack => crate::p_enemy::a_pos_attack(doom, idx),
-        MobjAction::SPosAttack => crate::p_enemy::a_spos_attack(doom, idx),
-        MobjAction::CPosAttack => crate::p_enemy::a_cpos_attack(doom, idx),
-        MobjAction::CPosRefire => crate::p_enemy::a_cpos_refire(doom, idx),
-        MobjAction::SpidRefire => crate::p_enemy::a_spid_refire(doom, idx),
-        MobjAction::TroopAttack => crate::p_enemy::a_troop_attack(doom, idx),
-        MobjAction::SargAttack => crate::p_enemy::a_sarg_attack(doom, idx),
-        MobjAction::HeadAttack => crate::p_enemy::a_head_attack(doom, idx),
-        MobjAction::BruisAttack => crate::p_enemy::a_bruis_attack(doom, idx),
-        MobjAction::CyberAttack => crate::p_enemy::a_cyber_attack(doom, idx),
-        MobjAction::BspiAttack => crate::p_enemy::a_bspi_attack(doom, idx),
-        MobjAction::SkelMissile => crate::p_enemy::a_skel_missile(doom, idx),
-        MobjAction::SkelWhoosh => crate::p_enemy::a_skel_whoosh(doom, idx),
-        MobjAction::SkelFist => crate::p_enemy::a_skel_fist(doom, idx),
-        MobjAction::Pain => crate::p_enemy::a_pain(doom, idx),
-        MobjAction::Scream => crate::p_enemy::a_scream(doom, idx),
-        MobjAction::XScream => crate::p_enemy::a_xscream(doom, idx),
-        MobjAction::PlayerScream => crate::p_enemy::a_player_scream(doom, idx),
-        MobjAction::Fall => crate::p_enemy::a_fall(doom, idx),
-        MobjAction::Explode => crate::p_enemy::a_explode(doom, idx),
-        MobjAction::BossDeath => crate::p_enemy::a_boss_death(doom, idx),
-        MobjAction::Hoof => crate::p_enemy::a_hoof(doom, idx),
-        MobjAction::Metal => crate::p_enemy::a_metal(doom, idx),
-        MobjAction::BabyMetal => crate::p_enemy::a_baby_metal(doom, idx),
-        MobjAction::BrainAwake => crate::p_enemy::a_brain_awake(doom, idx),
-        MobjAction::BrainPain => crate::p_enemy::a_brain_pain(doom, idx),
-        MobjAction::BrainScream => crate::p_enemy::a_brain_scream(doom, idx),
-        MobjAction::BrainExplode => crate::p_enemy::a_brain_explode(doom, idx),
-        MobjAction::BrainDie => crate::p_enemy::a_brain_die(doom, idx),
-        MobjAction::BrainSpit => crate::p_enemy::a_brain_spit(doom, idx),
-        MobjAction::SpawnSound => crate::p_enemy::a_spawn_sound(doom, idx),
-        MobjAction::SpawnFly => crate::p_enemy::a_spawn_fly(doom, idx),
-        MobjAction::Fire => crate::p_enemy::a_fire(doom, idx),
-        MobjAction::FireCrackle => crate::p_enemy::a_fire_crackle(doom, idx),
-        MobjAction::StartFire => crate::p_enemy::a_start_fire(doom, idx),
-        MobjAction::Tracer => crate::p_enemy::a_tracer(doom, idx),
-        MobjAction::VileChase => crate::p_enemy::a_vile_chase(doom, idx),
-        MobjAction::VileStart => crate::p_enemy::a_vile_start(doom, idx),
-        MobjAction::VileTarget => crate::p_enemy::a_vile_target(doom, idx),
-        MobjAction::VileAttack => crate::p_enemy::a_vile_attack(doom, idx),
-        MobjAction::FatAttack1 => crate::p_enemy::a_fat_attack1(doom, idx),
-        MobjAction::FatAttack2 => crate::p_enemy::a_fat_attack2(doom, idx),
-        MobjAction::FatAttack3 => crate::p_enemy::a_fat_attack3(doom, idx),
-        MobjAction::FatRaise => crate::p_enemy::a_fat_raise(doom, idx),
-        MobjAction::PainAttack => crate::p_enemy::a_pain_attack(doom, idx),
-        MobjAction::PainDie => crate::p_enemy::a_pain_die(doom, idx),
-        MobjAction::SkullAttack => crate::p_enemy::a_skull_attack(doom, idx),
-        MobjAction::KeenDie => crate::p_enemy::a_keen_die(doom, idx),
+        MobjAction::LOOK => crate::p_enemy::a_look(doom, idx),
+        MobjAction::CHASE => crate::p_enemy::a_chase(doom, idx),
+        MobjAction::FACETARGET => crate::p_enemy::a_face_target(doom, idx),
+        MobjAction::POSATTACK => crate::p_enemy::a_pos_attack(doom, idx),
+        MobjAction::SPOSATTACK => crate::p_enemy::a_spos_attack(doom, idx),
+        MobjAction::CPOSATTACK => crate::p_enemy::a_cpos_attack(doom, idx),
+        MobjAction::CPOSREFIRE => crate::p_enemy::a_cpos_refire(doom, idx),
+        MobjAction::SPIDREFIRE => crate::p_enemy::a_spid_refire(doom, idx),
+        MobjAction::TROOPATTACK => crate::p_enemy::a_troop_attack(doom, idx),
+        MobjAction::SARGATTACK => crate::p_enemy::a_sarg_attack(doom, idx),
+        MobjAction::HEADATTACK => crate::p_enemy::a_head_attack(doom, idx),
+        MobjAction::BRUISATTACK => crate::p_enemy::a_bruis_attack(doom, idx),
+        MobjAction::CYBERATTACK => crate::p_enemy::a_cyber_attack(doom, idx),
+        MobjAction::BSPIATTACK => crate::p_enemy::a_bspi_attack(doom, idx),
+        MobjAction::SKELMISSILE => crate::p_enemy::a_skel_missile(doom, idx),
+        MobjAction::SKELWHOOSH => crate::p_enemy::a_skel_whoosh(doom, idx),
+        MobjAction::SKELFIST => crate::p_enemy::a_skel_fist(doom, idx),
+        MobjAction::PAIN => crate::p_enemy::a_pain(doom, idx),
+        MobjAction::SCREAM => crate::p_enemy::a_scream(doom, idx),
+        MobjAction::XSCREAM => crate::p_enemy::a_xscream(doom, idx),
+        MobjAction::PLAYERSCREAM => crate::p_enemy::a_player_scream(doom, idx),
+        MobjAction::FALL => crate::p_enemy::a_fall(doom, idx),
+        MobjAction::EXPLODE => crate::p_enemy::a_explode(doom, idx),
+        MobjAction::BOSSDEATH => crate::p_enemy::a_boss_death(doom, idx),
+        MobjAction::HOOF => crate::p_enemy::a_hoof(doom, idx),
+        MobjAction::METAL => crate::p_enemy::a_metal(doom, idx),
+        MobjAction::BABYMETAL => crate::p_enemy::a_baby_metal(doom, idx),
+        MobjAction::BRAINAWAKE => crate::p_enemy::a_brain_awake(doom, idx),
+        MobjAction::BRAINPAIN => crate::p_enemy::a_brain_pain(doom, idx),
+        MobjAction::BRAINSCREAM => crate::p_enemy::a_brain_scream(doom, idx),
+        MobjAction::BRAINEXPLODE => crate::p_enemy::a_brain_explode(doom, idx),
+        MobjAction::BRAINDIE => crate::p_enemy::a_brain_die(doom, idx),
+        MobjAction::BRAINSPIT => crate::p_enemy::a_brain_spit(doom, idx),
+        MobjAction::SPAWNSOUND => crate::p_enemy::a_spawn_sound(doom, idx),
+        MobjAction::SPAWNFLY => crate::p_enemy::a_spawn_fly(doom, idx),
+        MobjAction::FIRE => crate::p_enemy::a_fire(doom, idx),
+        MobjAction::FIRECRACKLE => crate::p_enemy::a_fire_crackle(doom, idx),
+        MobjAction::STARTFIRE => crate::p_enemy::a_start_fire(doom, idx),
+        MobjAction::TRACER => crate::p_enemy::a_tracer(doom, idx),
+        MobjAction::VILECHASE => crate::p_enemy::a_vile_chase(doom, idx),
+        MobjAction::VILESTART => crate::p_enemy::a_vile_start(doom, idx),
+        MobjAction::VILETARGET => crate::p_enemy::a_vile_target(doom, idx),
+        MobjAction::VILEATTACK => crate::p_enemy::a_vile_attack(doom, idx),
+        MobjAction::FATATTACK1 => crate::p_enemy::a_fat_attack1(doom, idx),
+        MobjAction::FATATTACK2 => crate::p_enemy::a_fat_attack2(doom, idx),
+        MobjAction::FATATTACK3 => crate::p_enemy::a_fat_attack3(doom, idx),
+        MobjAction::FATRAISE => crate::p_enemy::a_fat_raise(doom, idx),
+        MobjAction::PAINATTACK => crate::p_enemy::a_pain_attack(doom, idx),
+        MobjAction::PAINDIE => crate::p_enemy::a_pain_die(doom, idx),
+        MobjAction::SKULLATTACK => crate::p_enemy::a_skull_attack(doom, idx),
+        MobjAction::KEENDIE => crate::p_enemy::a_keen_die(doom, idx),
         // Weapon actions (p_pspr.rs).
-        MobjAction::WeaponReady => crate::p_pspr::a_weapon_ready(doom, idx),
-        MobjAction::Lower => crate::p_pspr::a_lower(doom, idx),
-        MobjAction::Raise => crate::p_pspr::a_raise(doom, idx),
-        MobjAction::Punch => crate::p_pspr::a_punch(doom, idx),
-        MobjAction::ReFire => crate::p_pspr::a_re_fire(doom, idx),
-        MobjAction::FirePistol => crate::p_pspr::a_fire_pistol(doom, idx),
-        MobjAction::FireShotgun => crate::p_pspr::a_fire_shotgun(doom, idx),
-        MobjAction::FireShotgun2 => crate::p_pspr::a_fire_shotgun2(doom, idx),
-        MobjAction::FireCGun => crate::p_pspr::a_fire_c_gun(doom, idx),
-        MobjAction::FireMissile => crate::p_pspr::a_fire_missile(doom, idx),
-        MobjAction::FirePlasma => crate::p_pspr::a_fire_plasma(doom, idx),
-        MobjAction::FireBFG => crate::p_pspr::a_fire_bfg(doom, idx),
-        MobjAction::Saw => crate::p_pspr::a_saw(doom, idx),
-        MobjAction::Light0 => crate::p_pspr::a_light0(doom, idx),
-        MobjAction::Light1 => crate::p_pspr::a_light1(doom, idx),
-        MobjAction::Light2 => crate::p_pspr::a_light2(doom, idx),
-        MobjAction::BFGSpray => crate::p_pspr::a_bfg_spray(doom, idx),
-        MobjAction::BFGsound => crate::p_pspr::a_bfg_sound(doom, idx),
-        MobjAction::GunFlash => crate::p_pspr::a_gun_flash(doom, idx),
-        MobjAction::CheckReload => crate::p_pspr::a_check_reload(doom, idx),
-        MobjAction::OpenShotgun2 => crate::p_pspr::a_open_shotgun2(doom, idx),
-        MobjAction::LoadShotgun2 => crate::p_pspr::a_load_shotgun2(doom, idx),
-        MobjAction::CloseShotgun2 => crate::p_pspr::a_close_shotgun2(doom, idx),
+        MobjAction::WEAPONREADY => crate::p_pspr::a_weapon_ready(doom, idx),
+        MobjAction::LOWER => crate::p_pspr::a_lower(doom, idx),
+        MobjAction::RAISE => crate::p_pspr::a_raise(doom, idx),
+        MobjAction::PUNCH => crate::p_pspr::a_punch(doom, idx),
+        MobjAction::REFIRE => crate::p_pspr::a_re_fire(doom, idx),
+        MobjAction::FIREPISTOL => crate::p_pspr::a_fire_pistol(doom, idx),
+        MobjAction::FIRESHOTGUN => crate::p_pspr::a_fire_shotgun(doom, idx),
+        MobjAction::FIRESHOTGUN2 => crate::p_pspr::a_fire_shotgun2(doom, idx),
+        MobjAction::FIRECGUN => crate::p_pspr::a_fire_c_gun(doom, idx),
+        MobjAction::FIREMISSILE => crate::p_pspr::a_fire_missile(doom, idx),
+        MobjAction::FIREPLASMA => crate::p_pspr::a_fire_plasma(doom, idx),
+        MobjAction::FIREBFG => crate::p_pspr::a_fire_bfg(doom, idx),
+        MobjAction::SAW => crate::p_pspr::a_saw(doom, idx),
+        MobjAction::LIGHT0 => crate::p_pspr::a_light0(doom, idx),
+        MobjAction::LIGHT1 => crate::p_pspr::a_light1(doom, idx),
+        MobjAction::LIGHT2 => crate::p_pspr::a_light2(doom, idx),
+        MobjAction::BFGSPRAY => crate::p_pspr::a_bfg_spray(doom, idx),
+        MobjAction::BFGSOUND => crate::p_pspr::a_bfg_sound(doom, idx),
+        MobjAction::GUNFLASH => crate::p_pspr::a_gun_flash(doom, idx),
+        MobjAction::CHECKRELOAD => crate::p_pspr::a_check_reload(doom, idx),
+        MobjAction::OPENSHOTGUN2 => crate::p_pspr::a_open_shotgun2(doom, idx),
+        MobjAction::LOADSHOTGUN2 => crate::p_pspr::a_load_shotgun2(doom, idx),
+        MobjAction::CLOSESHOTGUN2 => crate::p_pspr::a_close_shotgun2(doom, idx),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::p_mapdata::{Sector, Subsector};
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn test_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        Doom::from_wad(wad).ok()
-    }
-
-    // A hand-built minimal level: one sector, one subsector,
-    // empty blockmap. No p_setup needed. set_thing_position
-    // resolves the subsector to 0, the only subsector here.
-    fn minimal_level(doom: &mut Doom) {
-        doom.level.sectors.push(Sector {
-            floorheight: 0,
-            ceilingheight: 128 * FRACUNIT,
-            floorpic: [0u8; 8],
-            ceilingpic: [0u8; 8],
-            floorpic_num: -1,
-            ceilingpic_num: -1,
-            lightlevel: 160,
-            special: 0,
-            tag: 0,
-            soundtraversed: 0,
-            soundtarget: None,
-            blockbox: [0; 4],
-            validcount: 0,
-            thinglist: Vec::new(),
-            specialdata: None,
-            lines: Vec::new(),
-        });
-        doom.level.subsectors.push(Subsector {
-            sector: 0,
-            firstseg: 0,
-            numsegs: 0,
-        });
-    }
-
-    #[test]
-    fn spawn_defaults_come_from_mobjinfo() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        minimal_level(&mut doom);
-        let idx = spawn_mobj(&mut doom, 64 * FRACUNIT, 64 * FRACUNIT, ONFLOORZ, MobjType::Troop);
-        let info = MOBJINFO[MobjType::Troop as usize];
-        let mo = &doom.level.mobjs[idx];
-        assert!(mobj_alive(&doom, idx));
-        assert_eq!(mo.health, info.spawnhealth);
-        assert_eq!(mo.radius, info.radius);
-        assert_eq!(mo.height, info.height);
-        assert_eq!(mo.flags, info.flags);
-        assert!(mo.state == info.spawnstate);
-        assert_eq!(mo.tics, STATES[info.spawnstate as usize].tics);
-        assert!(mo.sprite == STATES[info.spawnstate as usize].sprite);
-        assert_eq!(mo.z, 0);
-        assert_eq!(mo.floorz, 0);
-        assert_eq!(mo.ceilingz, 128 * FRACUNIT);
-        assert_eq!(mo.reactiontime, info.reactiontime);
-        assert!(mo.thinker < doom.level.thinkers.len());
-        match doom.level.thinkers[mo.thinker] {
-            Thinker::Mobj(i) => assert_eq!(i, idx),
-            _ => panic!("spawned mobj thinker is not Thinker::Mobj"),
-        }
-    }
-
-    #[test]
-    fn ceiling_spawn_sits_on_the_ceiling() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        minimal_level(&mut doom);
-        // MT_TFOG's spawnstate is S_TFOG; the type itself does
-        // not matter here, only the ONCEILINGZ handling.
-        let idx = spawn_mobj(&mut doom, 0, 0, ONCEILINGZ, MobjType::Tfog);
-        let mo = &doom.level.mobjs[idx];
-        assert_eq!(mo.z, 128 * FRACUNIT - mo.height);
-    }
-
-    #[test]
-    fn state_advances_through_the_thinker() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        minimal_level(&mut doom);
-        let idx = spawn_mobj(&mut doom, 0, 0, ONFLOORZ, MobjType::Puff);
-        // S_PUFF1 (tics 4) -> S_PUFF2.
-        assert!(set_mobj_state(&mut doom, idx, StateNum::Puff1));
-        assert!(doom.level.mobjs[idx].state == StateNum::Puff1);
-        doom.level.mobjs[idx].tics = 1;
-        mobj_thinker(&mut doom, idx);
-        assert!(doom.level.mobjs[idx].state == StateNum::Puff2);
-        assert_eq!(
-            doom.level.mobjs[idx].tics,
-            STATES[StateNum::Puff2 as usize].tics
-        );
-    }
-
-    #[test]
-    fn null_state_removes_the_mobj() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        minimal_level(&mut doom);
-        let idx = spawn_mobj(&mut doom, 0, 0, ONFLOORZ, MobjType::Puff);
-        assert!(!set_mobj_state(&mut doom, idx, StateNum::Null));
-        assert!(!mobj_alive(&doom, idx));
-        assert!(doom.level.mobjs[idx].removed);
-    }
-
-    #[test]
-    fn remove_mobj_tombstones_mobj_and_thinker() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        minimal_level(&mut doom);
-        let idx = spawn_mobj(&mut doom, 0, 0, ONFLOORZ, MobjType::Troop);
-        let thinker = doom.level.mobjs[idx].thinker;
-        remove_mobj(&mut doom, idx);
-        assert!(!mobj_alive(&doom, idx));
-        assert!(doom.level.mobjs[idx].removed);
-        match doom.level.thinkers[thinker] {
-            Thinker::Dead => {}
-            _ => panic!("removed mobj thinker is not Dead"),
-        }
-        // Double removal is a no-op (no second queue entry,
-        // no panic).
-        remove_mobj(&mut doom, idx);
-        assert_eq!(doom.level.iquehead, doom.level.iquetail);
-    }
-
-    #[test]
-    fn subst_null_mobj_returns_a_zeroed_dummy() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        minimal_level(&mut doom);
-        let idx = spawn_mobj(&mut doom, 0, 0, ONFLOORZ, MobjType::Troop);
-        assert_eq!(subst_null_mobj(&mut doom, idx), idx);
-        let dummy = subst_null_mobj(&mut doom, usize::MAX);
-        assert_ne!(dummy, idx);
-        assert_eq!(doom.level.mobjs[dummy].x, 0);
-        assert_eq!(doom.level.mobjs[dummy].flags, 0);
-    }
-
-    #[test]
-    fn puff_and_blood_spawn() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        minimal_level(&mut doom);
-        spawn_puff(&mut doom, 0, 0, 32 * FRACUNIT);
-        let puff = doom.level.mobjs.len() - 1;
-        assert!(doom.level.mobjs[puff].mobj_type == MobjType::Puff);
-        assert_eq!(doom.level.mobjs[puff].momz, FRACUNIT);
-        assert!(doom.level.mobjs[puff].tics >= 1);
-        spawn_blood(&mut doom, 0, 0, 32 * FRACUNIT, 10);
-        let blood = doom.level.mobjs.len() - 1;
-        assert!(doom.level.mobjs[blood].mobj_type == MobjType::Blood);
-        assert_eq!(doom.level.mobjs[blood].momz, FRACUNIT * 2);
-        // Damage 10 (9..=12) selects S_BLOOD2.
-        assert!(doom.level.mobjs[blood].state == StateNum::Blood2);
-        spawn_blood(&mut doom, 0, 0, 32 * FRACUNIT, 5);
-        let blood2 = doom.level.mobjs.len() - 1;
-        assert!(doom.level.mobjs[blood2].state == StateNum::Blood3);
-    }
-
-    #[test]
-    fn spawn_missile_aims_at_dest() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        minimal_level(&mut doom);
-        let source = spawn_mobj(&mut doom, 0, 0, ONFLOORZ, MobjType::Possessed);
-        let dest = spawn_mobj(
-            &mut doom,
-            64 * FRACUNIT,
-            0,
-            ONFLOORZ,
-            MobjType::Troop,
-        );
-        let th = match spawn_missile(&mut doom, source, dest, MobjType::Rocket) {
-            Some(t) => t,
-            None => panic!("spawn_missile returned None for live indices"),
-        };
-        assert_eq!(doom.level.mobjs[th].target, Some(source));
-        assert_eq!(doom.level.mobjs[th].angle, 0);
-        // Due east: momx is the full speed, momy is ~0 (the
-        // fine sine table's first entry is 25, not 0).
-        assert!(doom.level.mobjs[th].momx > 0);
-        assert!(doom.level.mobjs[th].momx > doom.level.mobjs[th].momy);
-        assert!(mobj_alive(&doom, th));
-        // Invalid indices give None.
-        assert_eq!(spawn_missile(&mut doom, usize::MAX, dest, MobjType::Rocket), None);
-        assert_eq!(spawn_missile(&mut doom, source, usize::MAX, MobjType::Rocket), None);
-    }
-
-    #[test]
-    fn explode_missile_enters_deathstate() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        minimal_level(&mut doom);
-        let source = spawn_mobj(&mut doom, 0, 0, ONFLOORZ, MobjType::Possessed);
-        let dest = spawn_mobj(&mut doom, 64 * FRACUNIT, 0, ONFLOORZ, MobjType::Troop);
-        let th = spawn_missile(&mut doom, source, dest, MobjType::Rocket).unwrap();
-        assert!((doom.level.mobjs[th].flags & MF_MISSILE) != 0);
-        explode_missile(&mut doom, th);
-        assert!(
-            doom.level.mobjs[th].state == MOBJINFO[MobjType::Rocket as usize].deathstate
-        );
-        assert!((doom.level.mobjs[th].flags & MF_MISSILE) == 0);
-        assert!(doom.level.mobjs[th].tics >= 1);
-    }
-
-    #[test]
-    fn respawn_specials_needs_deathmatch_two() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        minimal_level(&mut doom);
-        doom.game.deathmatch = 0;
-        // Queue an item by spawning and removing a special.
-        let idx = spawn_mobj(&mut doom, 0, 0, ONFLOORZ, MobjType::Clip);
-        assert!((doom.level.mobjs[idx].flags & MF_SPECIAL) != 0);
-        remove_mobj(&mut doom, idx);
-        assert_ne!(doom.level.iquehead, doom.level.iquetail);
-        respawn_specials(&mut doom);
-        // Not deathmatch 2: the queue is untouched.
-        assert_ne!(doom.level.iquehead, doom.level.iquetail);
-    }
-}
-

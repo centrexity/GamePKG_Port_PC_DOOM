@@ -10,14 +10,15 @@
 // no unsafe. Pointer fields from the C code become indices or
 // Option<usize> offsets (None = null).
 
-use crate::fixed::Fixed;
-
 // ---- constants (doomdef.h / r_main.h / r_plane.h / r_bsp.c / r_sky.h) ----
+pub const MAX_INTERNAL_W: usize = 1280;
+pub const MAX_INTERNAL_H: usize = 800;
+pub const VISPLANE_EMPTY: u16 = 0xffff;
 pub const MAXVISPLANES: usize = 128;
 pub const MAXDRAWSEGS: usize = 256;
 pub const MAXSEGS: usize = 32;
 pub const MAXVISSPRITES: usize = 128;
-pub const MAXOPENINGS: usize = 320 * 64; // 20480
+pub const MAXOPENINGS: usize = MAX_INTERNAL_W * 64;
 pub const LIGHTLEVELS: usize = 16;
 pub const MAXLIGHTSCALE: usize = 48;
 pub const MAXLIGHTZ: usize = 128;
@@ -76,7 +77,7 @@ pub struct Texture {
     pub widthmask: i32,
     // Height in fixed point (height << FRACBITS); used for
     // texture pegging and by raiseToTexture.
-    pub textureheight: Fixed,
+    pub textureheight: i32,
     pub patches: Vec<TexPatch>,
     pub collump: Vec<i32>,
     pub colofs: Vec<usize>,
@@ -148,36 +149,56 @@ impl SpriteDef {
 // ---- visplane (r_defs.h visplane_t) ----
 
 pub struct VisPlane {
-    pub height: Fixed,
+    pub height: i32,
     pub picnum: i32,
     pub lightlevel: i32,
     pub minx: i32,
     pub maxx: i32,
-    pub top: [u8; 320],
-    pub bottom: [u8; 320],
+    pub top: Vec<u16>,
+    pub bottom: Vec<u16>,
 }
 
 impl VisPlane {
     pub fn new() -> VisPlane {
+        let mut top: Vec<u16> = Vec::new();
+        top.resize(MAX_INTERNAL_W, VISPLANE_EMPTY);
+        let mut bottom: Vec<u16> = Vec::new();
+        bottom.resize(MAX_INTERNAL_W, 0u16);
         VisPlane {
             height: 0,
             picnum: 0,
             lightlevel: 0,
             minx: 0,
             maxx: -1,
-            top: [0u8; 320],
-            bottom: [0u8; 320],
+            top: top,
+            bottom: bottom,
         }
+    }
+
+    pub fn clear_columns(&mut self, width: usize) {
+        let n = if width > self.top.len() {
+            self.top.len()
+        } else {
+            width
+        };
+        self.top[..n].fill(VISPLANE_EMPTY);
+        self.bottom[..n].fill(0);
     }
 }
 
 impl Clone for VisPlane {
     fn clone(&self) -> VisPlane {
-        *self
+        VisPlane {
+            height: self.height,
+            picnum: self.picnum,
+            lightlevel: self.lightlevel,
+            minx: self.minx,
+            maxx: self.maxx,
+            top: self.top.clone(),
+            bottom: self.bottom.clone(),
+        }
     }
 }
-
-impl Copy for VisPlane {}
 
 // ---- drawseg (r_defs.h drawseg_t) ----
 // The C pointers (sprtopclip / sprbottomclip /
@@ -188,12 +209,12 @@ pub struct DrawSeg {
     pub curline: usize, // seg index into Level.segs
     pub x1: i32,
     pub x2: i32,
-    pub scale1: Fixed,
-    pub scale2: Fixed,
-    pub scalestep: Fixed,
+    pub scale1: i32,
+    pub scale2: i32,
+    pub scalestep: i32,
     pub silhouette: i32,
-    pub bsilheight: Fixed,
-    pub tsilheight: Fixed,
+    pub bsilheight: i32,
+    pub tsilheight: i32,
     pub sprtopclip: Option<usize>,
     pub sprbottomclip: Option<usize>,
     pub maskedtexturecol: Option<usize>,
@@ -237,14 +258,14 @@ pub struct VisSprite {
     pub next: i32,
     pub x1: i32,
     pub x2: i32,
-    pub gx: Fixed,
-    pub gy: Fixed,
-    pub gz: Fixed,
-    pub gzt: Fixed,
-    pub startfrac: Fixed,
-    pub scale: Fixed,
-    pub xiscale: Fixed, // negative if flipped
-    pub texturemid: Fixed,
+    pub gx: i32,
+    pub gy: i32,
+    pub gz: i32,
+    pub gzt: i32,
+    pub startfrac: i32,
+    pub scale: i32,
+    pub xiscale: i32, // negative if flipped
+    pub texturemid: i32,
     pub patch: i32,
     pub colormap: usize,
     pub mobjflags: i32,
@@ -350,9 +371,9 @@ pub struct RData {
     pub firstspritelump: i32,
     pub lastspritelump: i32,
     pub numspritelumps: i32,
-    pub spritewidth: Vec<Fixed>,
-    pub spriteoffset: Vec<Fixed>,
-    pub spritetopoffset: Vec<Fixed>,
+    pub spritewidth: Vec<i32>,
+    pub spriteoffset: Vec<i32>,
+    pub spritetopoffset: Vec<i32>,
     pub flattranslation: Vec<i32>,
     pub texturetranslation: Vec<i32>,
     pub anims: Vec<Anim>,

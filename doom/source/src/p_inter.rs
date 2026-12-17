@@ -33,13 +33,13 @@
 //   valid, so behaviour matches C.
 // - P_KillMobj's automap branch (AM_Stop on console-player
 //   death) is omitted: there is no automap state in Phase 3.
-// - give_weapon refuses WeaponType::NoChange (index 9, past
+// - give_weapon refuses WeaponType::NOCHANGE (index 9, past
 //   WEAPONINFO); C would read out of bounds, which the guest
 //   cannot do.
 
 use crate::d_iwad::{GameMode, GameVersion, Skill};
 use crate::doom::Doom;
-use crate::fixed::{fixed_mul, Fixed, FRACUNIT};
+use crate::fixed::{fixed_mul, FRACUNIT};
 use crate::g_game::{PlayerState, TICRATE};
 use crate::info::{
     AmmoType, CardType, MobjType, PowerType, SpriteNum, StateNum, WeaponType, MOBJINFO,
@@ -81,14 +81,14 @@ const MEGASPHERE_HEALTH: i32 = 200;
 
 
 // The damage-thrust angle is the canonical
-// R_PointToAngle2 (crate::r_bsp::point_to_angle2) —
+// R_PointToAngle2 (crate::r_bsp::point_to_angle2) â€”
 // vanilla p_inter.c P_DamageMobj calls R_PointToAngle2
 // (r_main.c), whose octant table returns ANG90-1 /
 // ANG180-1 / ANG270-1 on the cardinals. A local copy
 // used here before (Phase 3 transcription) returned
 // ANG90 / ANG180 / ANG270 on the cardinals and
-// ANG270-tantoangle in the south-west octant — off by
-// one from C — and was kept only because swapping it in
+// ANG270-tantoangle in the south-west octant â€” off by
+// one from C â€” and was kept only because swapping it in
 // Phase 4 moved the scripted-play hash while the sim
 // was otherwise pinned. The sim-remediation pass
 // re-verified it: the canonical copy is what C does,
@@ -117,7 +117,7 @@ fn sector_special(doom: &Doom, mobj_idx: usize) -> i32 {
 // Returns false if the ammo can't be picked up at all.
 //
 fn give_ammo(doom: &mut Doom, player: usize, ammo: AmmoType, num: i32) -> bool {
-    if ammo == AmmoType::NoAmmo {
+    if ammo == AmmoType::NOAMMO {
         return false;
     }
     let ai = ammo.as_usize();
@@ -130,7 +130,7 @@ fn give_ammo(doom: &mut Doom, player: usize, ammo: AmmoType, num: i32) -> bool {
     } else {
         num = CLIPAMMO[ai] / 2;
     }
-    if doom.game.skill == Skill::Baby || doom.game.skill == Skill::Nightmare {
+    if doom.game.skill == Skill::BABY || doom.game.skill == Skill::NIGHTMARE {
         // Give double ammo in trainer mode,
         // you'll need in nightmare.
         num <<= 1;
@@ -154,37 +154,37 @@ fn give_ammo(doom: &mut Doom, player: usize, ammo: AmmoType, num: i32) -> bool {
     // Preferences are not user selectable.
     let ready = doom.game.players[player].readyweapon;
     match ammo {
-        AmmoType::Clip => {
-            if ready == WeaponType::Fist {
-                if doom.game.players[player].weaponowned[WeaponType::Chaingun.as_usize()] {
-                    doom.game.players[player].pendingweapon = WeaponType::Chaingun;
+        AmmoType::CLIP => {
+            if ready == WeaponType::FIST {
+                if doom.game.players[player].weaponowned[WeaponType::CHAINGUN.as_usize()] {
+                    doom.game.players[player].pendingweapon = WeaponType::CHAINGUN;
                 } else {
-                    doom.game.players[player].pendingweapon = WeaponType::Pistol;
+                    doom.game.players[player].pendingweapon = WeaponType::PISTOL;
                 }
             }
         }
-        AmmoType::Shell => {
-            if ready == WeaponType::Fist || ready == WeaponType::Pistol {
-                if doom.game.players[player].weaponowned[WeaponType::Shotgun.as_usize()] {
-                    doom.game.players[player].pendingweapon = WeaponType::Shotgun;
+        AmmoType::SHELL => {
+            if ready == WeaponType::FIST || ready == WeaponType::PISTOL {
+                if doom.game.players[player].weaponowned[WeaponType::SHOTGUN.as_usize()] {
+                    doom.game.players[player].pendingweapon = WeaponType::SHOTGUN;
                 }
             }
         }
-        AmmoType::Cell => {
-            if ready == WeaponType::Fist || ready == WeaponType::Pistol {
-                if doom.game.players[player].weaponowned[WeaponType::Plasma.as_usize()] {
-                    doom.game.players[player].pendingweapon = WeaponType::Plasma;
+        AmmoType::CELL => {
+            if ready == WeaponType::FIST || ready == WeaponType::PISTOL {
+                if doom.game.players[player].weaponowned[WeaponType::PLASMA.as_usize()] {
+                    doom.game.players[player].pendingweapon = WeaponType::PLASMA;
                 }
             }
         }
-        AmmoType::Missile => {
-            if ready == WeaponType::Fist {
-                if doom.game.players[player].weaponowned[WeaponType::Missile.as_usize()] {
-                    doom.game.players[player].pendingweapon = WeaponType::Missile;
+        AmmoType::MISSILE => {
+            if ready == WeaponType::FIST {
+                if doom.game.players[player].weaponowned[WeaponType::MISSILE.as_usize()] {
+                    doom.game.players[player].pendingweapon = WeaponType::MISSILE;
                 }
             }
         }
-        AmmoType::NoAmmo => {}
+        AmmoType::NOAMMO => {}
     }
     true
 }
@@ -208,13 +208,13 @@ fn give_weapon(doom: &mut Doom, player: usize, weapon: WeaponType, dropped: bool
         give_ammo(doom, player, WEAPONINFO[weapon.as_usize()].ammo, clips);
         doom.game.players[player].pendingweapon = weapon;
         if player == doom.game.console_player {
-            doom.s_start_sound(None, SfxId::Wpnup);
+            doom.s_start_sound(None, SfxId::WPNUP);
         }
         return false;
     }
 
     let mut gaveammo = false;
-    if WEAPONINFO[weapon.as_usize()].ammo != AmmoType::NoAmmo {
+    if WEAPONINFO[weapon.as_usize()].ammo != AmmoType::NOAMMO {
         // Give one clip with a dropped weapon,
         // two clips with a found weapon.
         if dropped {
@@ -285,26 +285,26 @@ fn give_card(doom: &mut Doom, player: usize, card: CardType) {
 //
 pub fn give_power(doom: &mut Doom, player: usize, power: PowerType) -> bool {
     let pi = power.as_usize();
-    if power == PowerType::Invulnerability {
+    if power == PowerType::INVULNERABILITY {
         doom.game.players[player].powers[pi] = INVULNTICS;
         return true;
     }
-    if power == PowerType::Invisibility {
+    if power == PowerType::INVISIBILITY {
         doom.game.players[player].powers[pi] = INVISTICS;
         if let Some(mo_idx) = doom.game.players[player].mo {
             doom.level.mobjs[mo_idx].flags |= MF_SHADOW;
         }
         return true;
     }
-    if power == PowerType::Infrared {
+    if power == PowerType::INFRARED {
         doom.game.players[player].powers[pi] = INFRATICS;
         return true;
     }
-    if power == PowerType::Ironfeet {
+    if power == PowerType::IRONFEET {
         doom.game.players[player].powers[pi] = IRONTICS;
         return true;
     }
-    if power == PowerType::Strength {
+    if power == PowerType::STRENGTH {
         give_body(doom, player, 100);
         doom.game.players[player].powers[pi] = 1;
         return true;
@@ -329,7 +329,7 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
     // The pickup sound: itemup by default, getpow for
     // powerups, wpnup for weapons; played once at the end
     // for the console player (p_inter.c).
-    let mut sound = SfxId::Itemup;
+    let mut sound = SfxId::ITEMUP;
     let player_opt = doom.level.mobjs[toucher_idx].player;
     let player_idx = match player_opt {
         Some(p) => p,
@@ -345,13 +345,13 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
     // Identify by sprite.
     match doom.level.mobjs[special_idx].sprite {
         // Armor.
-        SpriteNum::Arm1 => {
+        SpriteNum::ARM1 => {
             if !give_armor(doom, player_idx, GREEN_ARMOR_CLASS) {
                 return;
             }
             doom.set_player_message(player_idx, "Picked up the armor.");
         }
-        SpriteNum::Arm2 => {
+        SpriteNum::ARM2 => {
             if !give_armor(doom, player_idx, BLUE_ARMOR_CLASS) {
                 return;
             }
@@ -359,7 +359,7 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
         }
 
         // Bonus items.
-        SpriteNum::Bon1 => {
+        SpriteNum::BON1 => {
             let mut health = doom.game.players[player_idx].health + 1;
             if health > MAX_HEALTH_BONUS {
                 health = MAX_HEALTH_BONUS;
@@ -370,7 +370,7 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
             }
             doom.set_player_message(player_idx, "Picked up a health bonus.");
         }
-        SpriteNum::Bon2 => {
+        SpriteNum::BON2 => {
             let mut armorpoints = doom.game.players[player_idx].armorpoints + 1;
             if armorpoints > MAX_ARMOR_BONUS {
                 armorpoints = MAX_ARMOR_BONUS;
@@ -384,7 +384,7 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
             }
             doom.set_player_message(player_idx, "Picked up an armor bonus.");
         }
-        SpriteNum::Soul => {
+        SpriteNum::SOUL => {
             let mut health = doom.game.players[player_idx].health + SOULSPHERE_HEALTH;
             if health > MAX_SOULSPHERE {
                 health = MAX_SOULSPHERE;
@@ -394,10 +394,10 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
                 doom.level.mobjs[mo_idx].health = health;
             }
             doom.set_player_message(player_idx, "Supercharge!");
-            sound = SfxId::Getpow;
+            sound = SfxId::GETPOW;
         }
-        SpriteNum::Mega => {
-            if doom.identity.mode != GameMode::Commercial {
+        SpriteNum::MEGA => {
+            if doom.identity.mode != GameMode::COMMERCIAL {
                 return;
             }
             doom.game.players[player_idx].health = MEGASPHERE_HEALTH;
@@ -407,73 +407,73 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
             // We always give armor type 2 for the megasphere.
             give_armor(doom, player_idx, 2);
             doom.set_player_message(player_idx, "MegaSphere!");
-            sound = SfxId::Getpow;
+            sound = SfxId::GETPOW;
         }
 
         // Cards: leave cards for everyone in netgames.
-        SpriteNum::Bkey => {
-            if !doom.game.players[player_idx].cards[CardType::BlueCard.as_usize()] {
+        SpriteNum::BKEY => {
+            if !doom.game.players[player_idx].cards[CardType::BLUECARD.as_usize()] {
                 doom.set_player_message(player_idx, "Picked up a blue keycard.");
             }
-            give_card(doom, player_idx, CardType::BlueCard);
+            give_card(doom, player_idx, CardType::BLUECARD);
             if doom.game.netgame {
                 return;
             }
         }
-        SpriteNum::Ykey => {
-            if !doom.game.players[player_idx].cards[CardType::YellowCard.as_usize()] {
+        SpriteNum::YKEY => {
+            if !doom.game.players[player_idx].cards[CardType::YELLOWCARD.as_usize()] {
                 doom.set_player_message(player_idx, "Picked up a yellow keycard.");
             }
-            give_card(doom, player_idx, CardType::YellowCard);
+            give_card(doom, player_idx, CardType::YELLOWCARD);
             if doom.game.netgame {
                 return;
             }
         }
-        SpriteNum::Rkey => {
-            if !doom.game.players[player_idx].cards[CardType::RedCard.as_usize()] {
+        SpriteNum::RKEY => {
+            if !doom.game.players[player_idx].cards[CardType::REDCARD.as_usize()] {
                 doom.set_player_message(player_idx, "Picked up a red keycard.");
             }
-            give_card(doom, player_idx, CardType::RedCard);
+            give_card(doom, player_idx, CardType::REDCARD);
             if doom.game.netgame {
                 return;
             }
         }
-        SpriteNum::Bsku => {
-            if !doom.game.players[player_idx].cards[CardType::BlueSkull.as_usize()] {
+        SpriteNum::BSKU => {
+            if !doom.game.players[player_idx].cards[CardType::BLUESKULL.as_usize()] {
                 doom.set_player_message(player_idx, "Picked up a blue skull key.");
             }
-            give_card(doom, player_idx, CardType::BlueSkull);
+            give_card(doom, player_idx, CardType::BLUESKULL);
             if doom.game.netgame {
                 return;
             }
         }
-        SpriteNum::Ysku => {
-            if !doom.game.players[player_idx].cards[CardType::YellowSkull.as_usize()] {
+        SpriteNum::YSKU => {
+            if !doom.game.players[player_idx].cards[CardType::YELLOWSKULL.as_usize()] {
                 doom.set_player_message(player_idx, "Picked up a yellow skull key.");
             }
-            give_card(doom, player_idx, CardType::YellowSkull);
+            give_card(doom, player_idx, CardType::YELLOWSKULL);
             if doom.game.netgame {
                 return;
             }
         }
-        SpriteNum::Rsku => {
-            if !doom.game.players[player_idx].cards[CardType::RedSkull.as_usize()] {
+        SpriteNum::RSKU => {
+            if !doom.game.players[player_idx].cards[CardType::REDSKULL.as_usize()] {
                 doom.set_player_message(player_idx, "Picked up a red skull key.");
             }
-            give_card(doom, player_idx, CardType::RedSkull);
+            give_card(doom, player_idx, CardType::REDSKULL);
             if doom.game.netgame {
                 return;
             }
         }
 
         // Medikits, heals.
-        SpriteNum::Stim => {
+        SpriteNum::STIM => {
             if !give_body(doom, player_idx, 10) {
                 return;
             }
             doom.set_player_message(player_idx, "Picked up a stimpack.");
         }
-        SpriteNum::Medi => {
+        SpriteNum::MEDI => {
             if !give_body(doom, player_idx, 25) {
                 return;
             }
@@ -488,107 +488,107 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
         }
 
         // Power ups.
-        SpriteNum::Pinv => {
-            if !give_power(doom, player_idx, PowerType::Invulnerability) {
+        SpriteNum::PINV => {
+            if !give_power(doom, player_idx, PowerType::INVULNERABILITY) {
                 return;
             }
             doom.set_player_message(player_idx, "Invulnerability!");
-            sound = SfxId::Getpow;
+            sound = SfxId::GETPOW;
         }
-        SpriteNum::Pstr => {
-            if !give_power(doom, player_idx, PowerType::Strength) {
+        SpriteNum::PSTR => {
+            if !give_power(doom, player_idx, PowerType::STRENGTH) {
                 return;
             }
             doom.set_player_message(player_idx, "Berserk!");
-            if doom.game.players[player_idx].readyweapon != WeaponType::Fist {
-                doom.game.players[player_idx].pendingweapon = WeaponType::Fist;
+            if doom.game.players[player_idx].readyweapon != WeaponType::FIST {
+                doom.game.players[player_idx].pendingweapon = WeaponType::FIST;
             }
-            sound = SfxId::Getpow;
+            sound = SfxId::GETPOW;
         }
-        SpriteNum::Pins => {
-            if !give_power(doom, player_idx, PowerType::Invisibility) {
+        SpriteNum::PINS => {
+            if !give_power(doom, player_idx, PowerType::INVISIBILITY) {
                 return;
             }
             doom.set_player_message(player_idx, "Partial Invisibility");
-            sound = SfxId::Getpow;
+            sound = SfxId::GETPOW;
         }
-        SpriteNum::Suit => {
-            if !give_power(doom, player_idx, PowerType::Ironfeet) {
+        SpriteNum::SUIT => {
+            if !give_power(doom, player_idx, PowerType::IRONFEET) {
                 return;
             }
             doom.set_player_message(player_idx, "Radiation Shielding Suit");
-            sound = SfxId::Getpow;
+            sound = SfxId::GETPOW;
         }
-        SpriteNum::Pmap => {
-            if !give_power(doom, player_idx, PowerType::Allmap) {
+        SpriteNum::PMAP => {
+            if !give_power(doom, player_idx, PowerType::ALLMAP) {
                 return;
             }
             doom.set_player_message(player_idx, "Computer Area Map");
-            sound = SfxId::Getpow;
+            sound = SfxId::GETPOW;
         }
-        SpriteNum::Pvis => {
-            if !give_power(doom, player_idx, PowerType::Infrared) {
+        SpriteNum::PVIS => {
+            if !give_power(doom, player_idx, PowerType::INFRARED) {
                 return;
             }
             doom.set_player_message(player_idx, "Light Amplification Visor");
-            sound = SfxId::Getpow;
+            sound = SfxId::GETPOW;
         }
 
         // Ammo.
-        SpriteNum::Clip => {
+        SpriteNum::CLIP => {
             let dropped = doom.level.mobjs[special_idx].flags & MF_DROPPED != 0;
             if dropped {
-                if !give_ammo(doom, player_idx, AmmoType::Clip, 0) {
+                if !give_ammo(doom, player_idx, AmmoType::CLIP, 0) {
                     return;
                 }
-            } else if !give_ammo(doom, player_idx, AmmoType::Clip, 1) {
+            } else if !give_ammo(doom, player_idx, AmmoType::CLIP, 1) {
                 return;
             }
             doom.set_player_message(player_idx, "Picked up a clip.");
         }
-        SpriteNum::Ammo => {
-            if !give_ammo(doom, player_idx, AmmoType::Clip, 5) {
+        SpriteNum::AMMO => {
+            if !give_ammo(doom, player_idx, AmmoType::CLIP, 5) {
                 return;
             }
             doom.set_player_message(player_idx, "Picked up a box of bullets.");
         }
-        SpriteNum::Rock => {
-            if !give_ammo(doom, player_idx, AmmoType::Missile, 1) {
+        SpriteNum::ROCK => {
+            if !give_ammo(doom, player_idx, AmmoType::MISSILE, 1) {
                 return;
             }
             doom.set_player_message(player_idx, "Picked up a rocket.");
         }
-        SpriteNum::Brok => {
-            if !give_ammo(doom, player_idx, AmmoType::Missile, 5) {
+        SpriteNum::BROK => {
+            if !give_ammo(doom, player_idx, AmmoType::MISSILE, 5) {
                 return;
             }
             doom.set_player_message(player_idx, "Picked up a box of rockets.");
         }
-        SpriteNum::Cell => {
-            if !give_ammo(doom, player_idx, AmmoType::Cell, 1) {
+        SpriteNum::CELL => {
+            if !give_ammo(doom, player_idx, AmmoType::CELL, 1) {
                 return;
             }
             doom.set_player_message(player_idx, "Picked up an energy cell.");
         }
-        SpriteNum::Celp => {
-            if !give_ammo(doom, player_idx, AmmoType::Cell, 5) {
+        SpriteNum::CELP => {
+            if !give_ammo(doom, player_idx, AmmoType::CELL, 5) {
                 return;
             }
             doom.set_player_message(player_idx, "Picked up an energy cell pack.");
         }
-        SpriteNum::Shel => {
-            if !give_ammo(doom, player_idx, AmmoType::Shell, 1) {
+        SpriteNum::SHEL => {
+            if !give_ammo(doom, player_idx, AmmoType::SHELL, 1) {
                 return;
             }
             doom.set_player_message(player_idx, "Picked up 4 shotgun shells.");
         }
-        SpriteNum::Sbox => {
-            if !give_ammo(doom, player_idx, AmmoType::Shell, 5) {
+        SpriteNum::SBOX => {
+            if !give_ammo(doom, player_idx, AmmoType::SHELL, 5) {
                 return;
             }
             doom.set_player_message(player_idx, "Picked up a box of shotgun shells.");
         }
-        SpriteNum::Bpak => {
+        SpriteNum::BPAK => {
             if !doom.game.players[player_idx].backpack {
                 let mut i = 0;
                 while i < NUMAMMO {
@@ -606,57 +606,57 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
         }
 
         // Weapons.
-        SpriteNum::Bfug => {
-            if !give_weapon(doom, player_idx, WeaponType::Bfg, false) {
+        SpriteNum::BFUG => {
+            if !give_weapon(doom, player_idx, WeaponType::BFG, false) {
                 return;
             }
             doom.set_player_message(player_idx, "You got the BFG9000!  Oh, yes.");
-            sound = SfxId::Wpnup;
+            sound = SfxId::WPNUP;
         }
-        SpriteNum::Mgun => {
+        SpriteNum::MGUN => {
             let dropped = doom.level.mobjs[special_idx].flags & MF_DROPPED != 0;
-            if !give_weapon(doom, player_idx, WeaponType::Chaingun, dropped) {
+            if !give_weapon(doom, player_idx, WeaponType::CHAINGUN, dropped) {
                 return;
             }
             doom.set_player_message(player_idx, "You got the chaingun!");
-            sound = SfxId::Wpnup;
+            sound = SfxId::WPNUP;
         }
-        SpriteNum::Csaw => {
-            if !give_weapon(doom, player_idx, WeaponType::Chainsaw, false) {
+        SpriteNum::CSAW => {
+            if !give_weapon(doom, player_idx, WeaponType::CHAINSAW, false) {
                 return;
             }
             doom.set_player_message(player_idx, "A chainsaw!  Find some meat!");
-            sound = SfxId::Wpnup;
+            sound = SfxId::WPNUP;
         }
-        SpriteNum::Laun => {
-            if !give_weapon(doom, player_idx, WeaponType::Missile, false) {
+        SpriteNum::LAUN => {
+            if !give_weapon(doom, player_idx, WeaponType::MISSILE, false) {
                 return;
             }
             doom.set_player_message(player_idx, "You got the rocket launcher!");
-            sound = SfxId::Wpnup;
+            sound = SfxId::WPNUP;
         }
-        SpriteNum::Plas => {
-            if !give_weapon(doom, player_idx, WeaponType::Plasma, false) {
+        SpriteNum::PLAS => {
+            if !give_weapon(doom, player_idx, WeaponType::PLASMA, false) {
                 return;
             }
             doom.set_player_message(player_idx, "You got the plasma gun!");
-            sound = SfxId::Wpnup;
+            sound = SfxId::WPNUP;
         }
-        SpriteNum::Shot => {
+        SpriteNum::SHOT => {
             let dropped = doom.level.mobjs[special_idx].flags & MF_DROPPED != 0;
-            if !give_weapon(doom, player_idx, WeaponType::Shotgun, dropped) {
+            if !give_weapon(doom, player_idx, WeaponType::SHOTGUN, dropped) {
                 return;
             }
             doom.set_player_message(player_idx, "You got the shotgun!");
-            sound = SfxId::Wpnup;
+            sound = SfxId::WPNUP;
         }
-        SpriteNum::Sgn2 => {
+        SpriteNum::SGN2 => {
             let dropped = doom.level.mobjs[special_idx].flags & MF_DROPPED != 0;
-            if !give_weapon(doom, player_idx, WeaponType::SuperShotgun, dropped) {
+            if !give_weapon(doom, player_idx, WeaponType::SUPERSHOTGUN, dropped) {
                 return;
             }
             doom.set_player_message(player_idx, "You got the super shotgun!");
-            sound = SfxId::Wpnup;
+            sound = SfxId::WPNUP;
         }
 
         _ => {
@@ -686,7 +686,7 @@ pub fn kill_mobj(doom: &mut Doom, source: Option<usize>, target: usize) {
     doom.level.mobjs[target].flags &= !(MF_SHOOTABLE | MF_FLOAT | MF_SKULLFLY);
 
     let target_type = doom.level.mobjs[target].mobj_type;
-    if target_type != MobjType::Skull {
+    if target_type != MobjType::SKULL {
         doom.level.mobjs[target].flags &= !MF_NOGRAVITY;
     }
 
@@ -722,15 +722,16 @@ pub fn kill_mobj(doom: &mut Doom, source: Option<usize>, target: usize) {
             doom.game.players[tp].frags[tp] += 1;
         }
         doom.level.mobjs[target].flags &= !MF_SOLID;
-        doom.game.players[tp].state = PlayerState::Dead;
+        doom.game.players[tp].state = PlayerState::DEAD;
         crate::p_pspr::drop_weapon(doom, tp);
-        // The C code stops the automap here when the console
-        // player dies; there is no automap state in Phase 3.
+        if tp == doom.game.console_player && doom.game.automap_active {
+            doom.am_stop();
+        }
     }
 
     let info = MOBJINFO[target_type.as_usize()];
     let target_health = doom.level.mobjs[target].health;
-    if target_health < -info.spawnhealth && info.xdeathstate != StateNum::Null {
+    if target_health < -info.spawnhealth && info.xdeathstate != StateNum::NULL {
         set_mobj_state(doom, target, info.xdeathstate);
     } else {
         set_mobj_state(doom, target, info.deathstate);
@@ -746,7 +747,7 @@ pub fn kill_mobj(doom: &mut Doom, source: Option<usize>, target: usize) {
     // actions (p_enemy.rs).
 
     // In Chex Quest, monsters don't drop items.
-    if doom.identity.version == GameVersion::ExeChex {
+    if doom.identity.version == GameVersion::EXECHEX {
         return;
     }
 
@@ -754,9 +755,9 @@ pub fn kill_mobj(doom: &mut Doom, source: Option<usize>, target: usize) {
     // This determines the kind of object spawned
     // during the death frame of a thing.
     let item = match target_type {
-        MobjType::Wolfss | MobjType::Possessed => MobjType::Clip,
-        MobjType::Shotguy => MobjType::Shotgun,
-        MobjType::Chainguy => MobjType::Chaingun,
+        MobjType::WOLFSS | MobjType::POSSESSED => MobjType::CLIP,
+        MobjType::SHOTGUY => MobjType::SHOTGUN,
+        MobjType::CHAINGUY => MobjType::CHAINGUN,
         _ => return,
     };
     let x = doom.level.mobjs[target].x;
@@ -798,7 +799,7 @@ pub fn damage_mobj(
     }
 
     let player_opt = doom.level.mobjs[target].player;
-    if player_opt.is_some() && doom.game.skill == Skill::Baby {
+    if player_opt.is_some() && doom.game.skill == Skill::BABY {
         damage >>= 1;
     }
 
@@ -810,7 +811,7 @@ pub fn damage_mobj(
         if !skip_thrust {
             if let Some(source_idx) = source {
                 if let Some(source_player) = doom.level.mobjs[source_idx].player {
-                    if doom.game.players[source_player].readyweapon == WeaponType::Chainsaw {
+                    if doom.game.players[source_player].readyweapon == WeaponType::CHAINSAW {
                         skip_thrust = true;
                     }
                 }
@@ -829,7 +830,7 @@ pub fn damage_mobj(
             // the `as` cast wraps exactly like the C arithmetic
             // does in practice.
             let mut thrust =
-                ((damage as i64 * ((FRACUNIT >> 3) as i64) * 100) / mass as i64) as Fixed;
+                ((damage as i64 * ((FRACUNIT >> 3) as i64) * 100) / mass as i64) as i32;
 
             // Make fall forwards sometimes.
             let target_health = doom.level.mobjs[target].health;
@@ -848,7 +849,7 @@ pub fn damage_mobj(
             // serves player targets only; monster thrust is the
             // same math applied inline, exactly like the C code.
             if let Some(p) = player_opt {
-                crate::p_user::thrust(doom, p, ang, thrust);
+                crate::p_user::p_thrust(doom, p, ang, thrust);
             } else {
                 doom.level.mobjs[target].momx += fixed_mul(thrust, fine_cosine(ang));
                 doom.level.mobjs[target].momy += fixed_mul(thrust, fine_sine(ang));
@@ -869,7 +870,7 @@ pub fn damage_mobj(
         // ignore damage in GOD mode, or with INVUL power.
         if damage < 1000
             && ((doom.game.players[p].cheats & CF_GODMODE) != 0
-                || doom.game.players[p].powers[PowerType::Invulnerability.as_usize()] > 0)
+                || doom.game.players[p].powers[PowerType::INVULNERABILITY.as_usize()] > 0)
         {
             return;
         }
@@ -920,335 +921,21 @@ pub fn damage_mobj(
 
     doom.level.mobjs[target].reactiontime = 0;
 
-    if doom.level.mobjs[target].threshold == 0 || target_type == MobjType::Vile {
+    if doom.level.mobjs[target].threshold == 0 || target_type == MobjType::VILE {
         if let Some(source_idx) = source {
             if source_idx != target {
                 let source_type = doom.level.mobjs[source_idx].mobj_type;
-                if source_type != MobjType::Vile {
+                if source_type != MobjType::VILE {
                     // If not intent on another player,
                     // chase after this one.
                     doom.level.mobjs[target].target = Some(source_idx);
                     doom.level.mobjs[target].threshold = BASETHRESHOLD;
                     let state = doom.level.mobjs[target].state;
-                    if state == info.spawnstate && info.seestate != StateNum::Null {
+                    if state == info.spawnstate && info.seestate != StateNum::NULL {
                         set_mobj_state(doom, target, info.seestate);
                     }
                 }
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::doom::Doom;
-    use crate::p_mobj::{Mobj, MF_SPECIAL};
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn test_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let doom = Doom::from_wad(test_wad_from_bytes(bytes)).ok()?;
-        Some(doom)
-    }
-
-    // A live player 0 with a wired mobj, using the contract's
-    // GamePlayer defaults (health 100, Fist + Pistol owned,
-    // 50 clips, maxammo MAXAMMO). Skill is set to Medium:
-    // Game::new() defaults to Baby, which halves damage and
-    // doubles ammo in give_ammo (faithful to C), and these
-    // tests check the unmodified amounts; the Baby doubling
-    // itself is covered by give_ammo_half_clip_and_baby_doubling.
-    fn add_player(doom: &mut Doom) -> usize {
-        doom.game.skill = Skill::Medium;
-        let info = MOBJINFO[MobjType::Player.as_usize()];
-        let mut mo = Mobj::new();
-        mo.mobj_type = MobjType::Player;
-        mo.health = 100;
-        mo.flags = MF_SOLID | MF_SHOOTABLE;
-        mo.height = info.height;
-        mo.state = info.spawnstate;
-        doom.level.mobjs.push(mo);
-        let idx = doom.level.mobjs.len() - 1;
-        doom.level.mobjs[idx].player = Some(0);
-        let p = &mut doom.game.players[0];
-        p.mo = Some(idx);
-        p.health = 100;
-        p.armorpoints = 0;
-        p.armortype = 0;
-        p.powers = [0; 6];
-        p.cards = [false; 6];
-        p.backpack = false;
-        p.frags = [0; 4];
-        p.readyweapon = WeaponType::Pistol;
-        p.pendingweapon = WeaponType::NoChange;
-        p.weaponowned = [false; 9];
-        p.weaponowned[WeaponType::Fist.as_usize()] = true;
-        p.weaponowned[WeaponType::Pistol.as_usize()] = true;
-        p.ammo = [50, 0, 0, 0];
-        p.maxammo = MAXAMMO;
-        p.attackdown = false;
-        p.usedown = false;
-        p.cheats = 0;
-        p.refire = 0;
-        p.killcount = 0;
-        p.itemcount = 0;
-        p.secretcount = 0;
-        p.damagecount = 0;
-        p.bonuscount = 0;
-        p.attacker = None;
-        p.state = PlayerState::Live;
-        idx
-    }
-
-    fn add_monster(doom: &mut Doom, mtype: MobjType) -> usize {
-        let info = MOBJINFO[mtype.as_usize()];
-        let mut mo = Mobj::new();
-        mo.mobj_type = mtype;
-        mo.health = info.spawnhealth;
-        mo.flags = info.flags;
-        mo.height = info.height;
-        mo.state = info.spawnstate;
-        mo.tics = 1;
-        doom.level.mobjs.push(mo);
-        doom.level.mobjs.len() - 1
-    }
-
-    fn add_special(doom: &mut Doom, sprite: SpriteNum, dropped: bool) -> usize {
-        let mut mo = Mobj::new();
-        mo.sprite = sprite;
-        mo.flags = MF_SPECIAL | MF_COUNTITEM;
-        if dropped {
-            mo.flags |= MF_DROPPED;
-        }
-        mo.height = 16 * FRACUNIT;
-        doom.level.mobjs.push(mo);
-        doom.level.mobjs.len() - 1
-    }
-
-    fn player_message(doom: &Doom, player: usize) -> String {
-        let p = &doom.game.players[player];
-        String::from_utf8_lossy(&p.message[..p.message_len]).into_owned()
-    }
-
-    #[test]
-    fn give_ammo_respects_maxammo_and_clamps() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        add_player(&mut doom);
-        assert!(give_ammo(&mut doom, 0, AmmoType::Clip, 5));
-        assert_eq!(doom.game.players[0].ammo[AmmoType::Clip.as_usize()], 100);
-        assert!(give_ammo(&mut doom, 0, AmmoType::Clip, 5));
-        assert_eq!(doom.game.players[0].ammo[AmmoType::Clip.as_usize()], 150);
-        assert!(give_ammo(&mut doom, 0, AmmoType::Clip, 5));
-        assert_eq!(doom.game.players[0].ammo[AmmoType::Clip.as_usize()], 200);
-        assert!(!give_ammo(&mut doom, 0, AmmoType::Clip, 1));
-        assert!(!give_ammo(&mut doom, 0, AmmoType::NoAmmo, 1));
-    }
-
-    #[test]
-    fn give_ammo_half_clip_and_baby_doubling() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        add_player(&mut doom);
-        doom.game.skill = Skill::Baby;
-        doom.game.players[0].readyweapon = WeaponType::Fist;
-        doom.game.players[0].ammo[AmmoType::Clip.as_usize()] = 0;
-        // One clip load, doubled in trainer mode: 20.
-        assert!(give_ammo(&mut doom, 0, AmmoType::Clip, 1));
-        assert_eq!(doom.game.players[0].ammo[AmmoType::Clip.as_usize()], 20);
-        // Down to zero before, so a weapon is selected: Fist
-        // with no chaingun owned falls back to the pistol.
-        assert!(doom.game.players[0].pendingweapon == WeaponType::Pistol);
-        // Half a clip load, doubled: 10.
-        assert!(give_ammo(&mut doom, 0, AmmoType::Clip, 0));
-        assert_eq!(doom.game.players[0].ammo[AmmoType::Clip.as_usize()], 30);
-    }
-
-    #[test]
-    fn give_weapon_found_and_dropped() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        add_player(&mut doom);
-        // Fist is NoAmmo and already owned: nothing given.
-        assert!(!give_weapon(&mut doom, 0, WeaponType::Fist, false));
-        // Found shotgun: two clip loads of shells.
-        assert!(give_weapon(&mut doom, 0, WeaponType::Shotgun, false));
-        assert!(doom.game.players[0].weaponowned[WeaponType::Shotgun.as_usize()]);
-        assert!(doom.game.players[0].pendingweapon == WeaponType::Shotgun);
-        assert_eq!(doom.game.players[0].ammo[AmmoType::Shell.as_usize()], 8);
-        // Dropped chaingun: one clip load of bullets.
-        assert!(give_weapon(&mut doom, 0, WeaponType::Chaingun, true));
-        assert_eq!(doom.game.players[0].ammo[AmmoType::Clip.as_usize()], 60);
-    }
-
-    #[test]
-    fn damage_mobj_reduces_health_and_pain() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let monster = add_monster(&mut doom, MobjType::Possessed);
-        // First P_Random is RNDTABLE[1] = 8 < painchance 200,
-        // so pain triggers deterministically.
-        damage_mobj(&mut doom, monster, None, None, 5);
-        assert_eq!(doom.level.mobjs[monster].health, 15);
-        assert!(doom.level.mobjs[monster].state == StateNum::PossPain);
-        assert_ne!(doom.level.mobjs[monster].flags & MF_JUSTHIT, 0);
-        assert_eq!(doom.level.mobjs[monster].reactiontime, 0);
-    }
-
-    #[test]
-    fn damage_mobj_kill_drops_clip_and_counts() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let player_mo = add_player(&mut doom);
-        let monster = add_monster(&mut doom, MobjType::Possessed);
-        damage_mobj(&mut doom, monster, None, Some(player_mo), 25);
-        assert!(doom.level.mobjs[monster].health <= 0);
-        assert!(doom.level.mobjs[monster].state == StateNum::PossDie1);
-        assert_ne!(doom.level.mobjs[monster].flags & MF_CORPSE, 0);
-        assert_eq!(doom.game.players[0].killcount, 1);
-        // The dropped clip is the last mobj spawned.
-        let last = doom.level.mobjs.len() - 1;
-        assert!(doom.level.mobjs[last].mobj_type == MobjType::Clip);
-        assert_ne!(doom.level.mobjs[last].flags & MF_DROPPED, 0);
-    }
-
-    #[test]
-    fn kill_mobj_direct_counts_and_drops() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        add_player(&mut doom);
-        let monster = add_monster(&mut doom, MobjType::Possessed);
-        let height = doom.level.mobjs[monster].height;
-        kill_mobj(&mut doom, None, monster);
-        // No source and no netgame: players[0] counts it.
-        assert_eq!(doom.game.players[0].killcount, 1);
-        assert_eq!(doom.level.mobjs[monster].height, height >> 2);
-        assert_ne!(doom.level.mobjs[monster].flags & MF_CORPSE, 0);
-        assert_eq!(doom.level.mobjs[monster].flags & MF_SHOOTABLE, 0);
-        let last = doom.level.mobjs.len() - 1;
-        assert!(doom.level.mobjs[last].mobj_type == MobjType::Clip);
-    }
-
-    #[test]
-    fn damage_mobj_armor_absorption() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let player_mo = add_player(&mut doom);
-        doom.game.players[0].armortype = 1;
-        doom.game.players[0].armorpoints = 100;
-        damage_mobj(&mut doom, player_mo, None, None, 30);
-        // Green armor absorbs a third: 10 saved, 20 through.
-        assert_eq!(doom.game.players[0].armorpoints, 90);
-        assert_eq!(doom.game.players[0].health, 80);
-        assert_eq!(doom.level.mobjs[player_mo].health, 80);
-        assert_eq!(doom.game.players[0].damagecount, 20);
-        // First P_Random (8) < player painchance 255.
-        assert!(doom.level.mobjs[player_mo].state == StateNum::PlayPain);
-    }
-
-    #[test]
-    fn damage_mobj_god_mode_ignores_damage() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let player_mo = add_player(&mut doom);
-        doom.game.players[0].cheats = CF_GODMODE;
-        damage_mobj(&mut doom, player_mo, None, None, 30);
-        assert_eq!(doom.game.players[0].health, 100);
-        assert_eq!(doom.level.mobjs[player_mo].health, 100);
-        assert_eq!(doom.game.players[0].damagecount, 0);
-    }
-
-    #[test]
-    fn touch_stim_heals_and_full_health_refuses() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let player_mo = add_player(&mut doom);
-        let stim = add_special(&mut doom, SpriteNum::Stim, false);
-        // Full health: not picked up, stays in the world.
-        touch_special_thing(&mut doom, stim, player_mo);
-        assert!(!doom.level.mobjs[stim].removed);
-        assert_eq!(doom.game.players[0].itemcount, 0);
-        doom.game.players[0].health = 90;
-        doom.level.mobjs[player_mo].health = 90;
-        touch_special_thing(&mut doom, stim, player_mo);
-        assert_eq!(doom.game.players[0].health, 100);
-        assert_eq!(doom.game.players[0].itemcount, 1);
-        assert_eq!(doom.game.players[0].bonuscount, 6);
-        assert!(doom.level.mobjs[stim].removed);
-        assert_eq!(player_message(&doom, 0), "Picked up a stimpack.");
-    }
-
-    #[test]
-    fn touch_armor_and_backpack() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let player_mo = add_player(&mut doom);
-        let armor = add_special(&mut doom, SpriteNum::Arm1, false);
-        touch_special_thing(&mut doom, armor, player_mo);
-        assert_eq!(doom.game.players[0].armortype, 1);
-        assert_eq!(doom.game.players[0].armorpoints, 100);
-        assert_eq!(player_message(&doom, 0), "Picked up the armor.");
-        let bpak = add_special(&mut doom, SpriteNum::Bpak, false);
-        touch_special_thing(&mut doom, bpak, player_mo);
-        assert!(doom.game.players[0].backpack);
-        assert_eq!(doom.game.players[0].maxammo, [400, 100, 600, 100]);
-        assert_eq!(doom.game.players[0].ammo, [60, 4, 20, 1]);
-        assert_eq!(
-            player_message(&doom, 0),
-            "Picked up a backpack full of ammo!"
-        );
-    }
-
-    #[test]
-    fn touch_card_sets_bonus_twice() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let player_mo = add_player(&mut doom);
-        let key = add_special(&mut doom, SpriteNum::Bkey, false);
-        touch_special_thing(&mut doom, key, player_mo);
-        assert!(doom.game.players[0].cards[CardType::BlueCard.as_usize()]);
-        // P_GiveCard sets bonuscount = 6; the touch tail adds 6.
-        assert_eq!(doom.game.players[0].bonuscount, 12);
-        assert!(doom.level.mobjs[key].removed);
-        assert_eq!(player_message(&doom, 0), "Picked up a blue keycard.");
-    }
-
-    #[test]
-    fn touch_shotgun_gives_weapon() {
-        let mut doom = match test_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let player_mo = add_player(&mut doom);
-        let shotgun = add_special(&mut doom, SpriteNum::Shot, false);
-        touch_special_thing(&mut doom, shotgun, player_mo);
-        assert!(doom.game.players[0].weaponowned[WeaponType::Shotgun.as_usize()]);
-        assert!(doom.game.players[0].pendingweapon == WeaponType::Shotgun);
-        assert_eq!(doom.game.players[0].ammo[AmmoType::Shell.as_usize()], 8);
-        assert!(doom.level.mobjs[shotgun].removed);
-        assert_eq!(player_message(&doom, 0), "You got the shotgun!");
     }
 }

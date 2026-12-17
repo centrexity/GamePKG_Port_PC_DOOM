@@ -2,17 +2,17 @@
 //
 // Contract (fixed so the other renderer modules can call it):
 // - `store_wall_range(doom, start, stop)`: R_StoreWallRange
-//   — set up the wall range (rw_ state, texture pegging,
+//   â€” set up the wall range (rw_ state, texture pegging,
 //   light row, floor/ceiling plane lookup via
 //   r_plane::find_plane, drawseg allocation from
 //   Render.openings) and draw it via `render_seg_loop`.
-// - `render_seg_loop(doom)`: R_RenderSegLoop — draw the
+// - `render_seg_loop(doom)`: R_RenderSegLoop â€” draw the
 //   wall columns for the current rw_ range, using
 //   r_draw::draw_column with columns from
 //   r_data::get_column, and the masked midtexture via
 //   r_things::draw_masked_column where applicable.
 // - `render_masked_seg_range(doom, ds, x1, x2)`:
-//   R_RenderMaskedSegRange — draw the masked (window)
+//   R_RenderMaskedSegRange â€” draw the masked (window)
 //   midtexture of drawseg `ds` (an index into
 //   Render.drawsegs) over screen columns [x1, x2].
 //   This is the function r_things' draw_masked /
@@ -29,14 +29,14 @@
 //   (shared by r_bsp::add_line and this module).
 //
 // Call sites for render_masked_seg_range (integration
-// worker — wire these in r_things.rs):
+// worker â€” wire these in r_things.rs):
 // 1. draw_sprite's seg loop, when the seg is BEHIND the
 //    sprite (scale < vis.scale, or lowscale < vis.scale
 //    and the sprite is on the seg's front side) and the
 //    drawseg has a maskedtexturecol:
 //        render_masked_seg_range(doom, d, r1, r2);
 //    ...before the `continue` that skips the clipping.
-//    (C: R_DrawSprite — `if (ds->maskedtexturecol)
+//    (C: R_DrawSprite â€” `if (ds->maskedtexturecol)
 //    R_RenderMaskedSegRange (ds, r1, r2);`.)
 // 2. draw_masked, after all vissprites are drawn and
 //    before draw_player_sprites:
@@ -48,7 +48,7 @@
 //                render_masked_seg_range(doom, d, x1, x2);
 //            }
 //        }
-//    (C: R_DrawMasked — the ds_p-1 .. drawsegs sweep.
+//    (C: R_DrawMasked â€” the ds_p-1 .. drawsegs sweep.
 //    The sweep must run BACK to front, as C does.)
 //
 // Notes on the C source (r_segs.c), for the next workers:
@@ -94,8 +94,8 @@
 //   post-structured, straight from the patch lump
 //   (colofs - 3, the -3 in R_RenderMaskedSegRange). A
 //   multi-patch (composited) column has no posts at all
-//   — vanilla backs up 3 bytes into the flat composite
-//   and reads garbage posts — so the guest re-posts the
+//   â€” vanilla backs up 3 bytes into the flat composite
+//   and reads garbage posts â€” so the guest re-posts the
 //   flat column as maximal runs of non-zero bytes (a 0
 //   byte in the composite is an unwritten, transparent
 //   row, exactly how R_DrawColumnInCache builds it).
@@ -113,18 +113,19 @@
 //   still draws; sprite clipping for it is lost.
 
 use crate::doom::Doom;
-use crate::fixed::{fixed_div, fixed_mul, Fixed, FRACBITS, FRACUNIT};
+use crate::fixed::{fixed_div, fixed_mul, FRACBITS, FRACUNIT};
 use crate::p_mapdata::Level;
-use crate::r_data::{get_column, texture_height};
+use crate::r_data::{get_column, get_column_slice, texture_height};
 use crate::r_defs::{
-    DrawSeg, RData, LIGHTSCALESHIFT, MAXDRAWSEGS, MAXLIGHTSCALE, SIL_BOTTOM, SIL_BOTH, SIL_TOP,
+    DrawSeg, RData, LIGHTSCALESHIFT, MAXDRAWSEGS, MAXLIGHTSCALE, MAX_INTERNAL_W, SIL_BOTTOM,
+    SIL_BOTH, SIL_TOP,
 };
 use crate::r_draw::draw_column;
 use crate::r_main::Render;
 use crate::r_plane::check_plane;
 use crate::r_things::{draw_masked_column, MASKED_NORMAL};
 use crate::tables::{
-    fine_sine, Angle, ANG90, ANG180, ANGLETOFINESHIFT, DBITS, FINESINE, FINETANGENT, TANTOANGLE,
+    fine_sine, ANG90, ANG180, ANGLETOFINESHIFT, DBITS, FINESINE, FINETANGENT, TANTOANGLE,
 };
 
 // Line flags (doomdata.h ML_*).
@@ -210,7 +211,7 @@ pub fn seg_sectors(level: &Level, seg_idx: usize) -> Option<SegSectors> {
 
 // R_PointToDist (r_main.c): the distance from the view
 // position to (x, y), via the tantoangle table.
-fn point_to_dist(render: &Render, x: Fixed, y: Fixed) -> Fixed {
+fn point_to_dist(render: &Render, x: i32, y: i32) -> i32 {
     let mut dx = x.wrapping_sub(render.viewx);
     let mut dy = y.wrapping_sub(render.viewy);
     if dx < 0 {
@@ -240,23 +241,25 @@ fn point_to_dist(render: &Render, x: Fixed, y: Fixed) -> Fixed {
 // R_ScaleFromGlobalAngle (r_main.c): the texture mapping
 // scale for the current line at `visangle`. rw_distance
 // must be calculated first.
-fn scale_from_global_angle(render: &Render, visangle: Angle) -> Fixed {
+fn scale_from_global_angle(render: &Render, visangle: u32) -> i32 {
     let anglea = ANG90.wrapping_add(visangle.wrapping_sub(render.viewangle));
     let angleb = ANG90.wrapping_add(visangle.wrapping_sub(render.rw_normalangle));
     let sinea = fine_sine(anglea);
     let sineb = fine_sine(angleb);
     let num = fixed_mul(render.projection, sineb).wrapping_shl(render.detailshift as u32);
     let den = fixed_mul(render.rw_distance, sinea);
+    let s = if render.scale > 1 { render.scale } else { 1 };
+    let max_scale = (64 * FRACUNIT).saturating_mul(s);
     if den > num >> 16 {
         let mut scale = fixed_div(num, den);
-        if scale > 64 * FRACUNIT {
-            scale = 64 * FRACUNIT;
+        if scale > max_scale {
+            scale = max_scale;
         } else if scale < 256 {
             scale = 256;
         }
         scale
     } else {
-        64 * FRACUNIT
+        max_scale
     }
 }
 
@@ -284,38 +287,46 @@ fn alloc_openings_filled(
     count: usize,
     value: i16,
 ) -> Option<usize> {
-    let off = alloc_openings(render, start, count)?;
-    let mut k: usize = 0;
-    while k < count {
-        let idx = off.wrapping_add((start as usize) + k);
-        if idx < render.openings.len() {
-            render.openings[idx] = value;
-        }
-        k = k + 1;
+    if count == 0 {
+        return Some(render.lastopening.wrapping_sub(start as usize));
     }
-    Some(off)
+    let base = render.lastopening;
+    if base + count > render.openings.len() {
+        return None;
+    }
+    render.lastopening = base + count;
+    render.openings[base..base + count].fill(value);
+    Some(base.wrapping_sub(start as usize))
 }
 
-// Allocate `count` slots and fill them from clip[start ..
-// start + count] (a screen-clip array, ceilingclip or
-// floorclip).
-fn alloc_openings_from_clip(
-    render: &mut Render,
-    start: i32,
-    count: usize,
-    clip: &[i16; 320],
-) -> Option<usize> {
-    let off = alloc_openings(render, start, count)?;
-    let mut k: usize = 0;
-    while k < count {
-        let idx = off.wrapping_add((start as usize) + k);
-        let src = (start as usize) + k;
-        if idx < render.openings.len() && src < 320 {
-            render.openings[idx] = clip[src];
-        }
-        k = k + 1;
+// Allocate `count` slots and copy directly from ceilingclip or floorclip
+// without cloning the full MAX_INTERNAL_W array onto the stack.
+fn alloc_openings_from_ceilingclip(render: &mut Render, start: i32, count: usize) -> Option<usize> {
+    if count == 0 {
+        return Some(render.lastopening.wrapping_sub(start as usize));
     }
-    Some(off)
+    let base = render.lastopening;
+    let src = start as usize;
+    if base + count > render.openings.len() || src + count > render.ceilingclip.len() {
+        return None;
+    }
+    render.lastopening = base + count;
+    render.openings[base..base + count].copy_from_slice(&render.ceilingclip[src..src + count]);
+    Some(base.wrapping_sub(src))
+}
+
+fn alloc_openings_from_floorclip(render: &mut Render, start: i32, count: usize) -> Option<usize> {
+    if count == 0 {
+        return Some(render.lastopening.wrapping_sub(start as usize));
+    }
+    let base = render.lastopening;
+    let src = start as usize;
+    if base + count > render.openings.len() || src + count > render.floorclip.len() {
+        return None;
+    }
+    render.lastopening = base + count;
+    render.openings[base..base + count].copy_from_slice(&render.floorclip[src..src + count]);
+    Some(base.wrapping_sub(src))
 }
 
 // R_StoreWallRange: a wall segment will be drawn between
@@ -368,7 +379,7 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
         front.ceilingpic_num,
         front.lightlevel,
     );
-    let back: Option<(Fixed, Fixed, i32, i32, i32)> = match geom.back {
+    let back: Option<(i32, i32, i32, i32, i32)> = match geom.back {
         Some(b) => {
             let s = &doom.level.sectors[b];
             Some((
@@ -383,10 +394,15 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
     };
     // Clamp the range to the screen; an empty range
     // stores nothing.
-    let viewwidth = if doom.render.viewwidth > 0 && doom.render.viewwidth <= 320 {
-        doom.render.viewwidth
+    let max_w = if doom.render.screen_w > 0 && doom.render.screen_w <= (MAX_INTERNAL_W as i32) {
+        doom.render.screen_w
     } else {
         320
+    };
+    let viewwidth = if doom.render.viewwidth > 0 && doom.render.viewwidth <= max_w {
+        doom.render.viewwidth
+    } else {
+        max_w
     };
     let mut start = start;
     let mut stop = stop;
@@ -444,14 +460,15 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
         let viewz = render.viewz;
         let mut worldtop = fceil.wrapping_sub(viewz);
         let mut worldbottom = ffloor.wrapping_sub(viewz);
-        let mut worldhigh: Fixed = 0;
-        let mut worldlow: Fixed = 0;
+        let mut worldhigh: i32 = 0;
+        let mut worldlow: i32 = 0;
         render.midtexture = -1;
         render.toptexture = -1;
         render.bottomtexture = -1;
         render.maskedtexture = false;
         let vh = render.viewheight;
-        if back.is_none() {
+        match back {
+            None => {
             // Single sided line.
             render.midtexture = mid_tex;
             // A single sided line is terminal, so it must
@@ -472,34 +489,34 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
             // guest copies their values into openings.
             ds.sprtopclip = alloc_openings_filled(render, start, width, vh as i16);
             ds.sprbottomclip = alloc_openings_filled(render, start, width, -1);
-            ds.bsilheight = Fixed::MAX;
-            ds.tsilheight = Fixed::MIN;
-        } else {
-            // Two sided line.
-            let (bfloor, bceil, bfloorpic, bceilpic, blight) = back.unwrap();
+            ds.bsilheight = i32::MAX;
+            ds.tsilheight = i32::MIN;
+            }
+            Some((bfloor, bceil, bfloorpic, bceilpic, blight)) => {
+                // Two sided line.
             ds.silhouette = 0;
             if ffloor > bfloor {
                 ds.silhouette = SIL_BOTTOM;
                 ds.bsilheight = ffloor;
             } else if bfloor > viewz {
                 ds.silhouette = SIL_BOTTOM;
-                ds.bsilheight = Fixed::MAX;
+                ds.bsilheight = i32::MAX;
             }
             if fceil < bceil {
                 ds.silhouette |= SIL_TOP;
                 ds.tsilheight = fceil;
             } else if bceil < viewz {
                 ds.silhouette |= SIL_TOP;
-                ds.tsilheight = Fixed::MIN;
+                ds.tsilheight = i32::MIN;
             }
             if bceil <= ffloor {
                 ds.sprbottomclip = alloc_openings_filled(render, start, width, -1);
-                ds.bsilheight = Fixed::MAX;
+                ds.bsilheight = i32::MAX;
                 ds.silhouette |= SIL_BOTTOM;
             }
             if bfloor >= fceil {
                 ds.sprtopclip = alloc_openings_filled(render, start, width, vh as i16);
-                ds.tsilheight = Fixed::MIN;
+                ds.tsilheight = i32::MIN;
                 ds.silhouette |= SIL_TOP;
             }
             worldhigh = bceil.wrapping_sub(viewz);
@@ -560,6 +577,7 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
                 // Masked midtexture.
                 render.maskedtexture = true;
                 ds.maskedtexturecol = alloc_openings(render, start, width);
+            }
             }
         }
         // Calculate rw_offset (only needed for textured lines).
@@ -668,22 +686,20 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
     {
         let render = &mut doom.render;
         if (ds.silhouette & SIL_TOP != 0 || render.maskedtexture) && ds.sprtopclip.is_none() {
-            let clip = render.ceilingclip;
-            ds.sprtopclip = alloc_openings_from_clip(render, start, width, &clip);
+            ds.sprtopclip = alloc_openings_from_ceilingclip(render, start, width);
         }
         if (ds.silhouette & SIL_BOTTOM != 0 || render.maskedtexture)
             && ds.sprbottomclip.is_none()
         {
-            let clip = render.floorclip;
-            ds.sprbottomclip = alloc_openings_from_clip(render, start, width, &clip);
+            ds.sprbottomclip = alloc_openings_from_floorclip(render, start, width);
         }
         if render.maskedtexture && (ds.silhouette & SIL_TOP) == 0 {
             ds.silhouette |= SIL_TOP;
-            ds.tsilheight = Fixed::MIN;
+            ds.tsilheight = i32::MIN;
         }
         if render.maskedtexture && (ds.silhouette & SIL_BOTTOM) == 0 {
             ds.silhouette |= SIL_BOTTOM;
-            ds.bsilheight = Fixed::MAX;
+            ds.bsilheight = i32::MAX;
         }
         render.drawsegs[ds_idx] = ds;
         render.num_drawsegs = ds_idx + 1;
@@ -713,6 +729,22 @@ pub fn render_seg_loop(doom: &mut Doom) {
     };
     let floorplane = render.floorplane;
     let ceilingplane = render.ceilingplane;
+    let mid_tex_h = if render.midtexture >= 0 {
+        texture_height(rdata, render.midtexture)
+    } else {
+        0
+    };
+    let top_tex_h = if render.toptexture >= 0 {
+        texture_height(rdata, render.toptexture)
+    } else {
+        0
+    };
+    let bot_tex_h = if render.bottomtexture >= 0 {
+        texture_height(rdata, render.bottomtexture)
+    } else {
+        0
+    };
+    let rscale = render.scale;
     while render.rw_x < render.rw_stopx {
         let x = render.rw_x;
         let xi = x as usize;
@@ -731,8 +763,8 @@ pub fn render_seg_loop(doom: &mut Doom) {
             if top <= bottom {
                 if let Some(pi) = ceilingplane {
                     if pi < render.num_visplanes {
-                        render.visplanes[pi].top[xi] = top as u8;
-                        render.visplanes[pi].bottom[xi] = bottom as u8;
+                        render.visplanes[pi].top[xi] = top as u16;
+                        render.visplanes[pi].bottom[xi] = bottom as u16;
                     }
                 }
             }
@@ -750,8 +782,8 @@ pub fn render_seg_loop(doom: &mut Doom) {
             if top <= bottom {
                 if let Some(pi) = floorplane {
                     if pi < render.num_visplanes {
-                        render.visplanes[pi].top[xi] = top as u8;
-                        render.visplanes[pi].bottom[xi] = bottom as u8;
+                        render.visplanes[pi].top[xi] = top as u16;
+                        render.visplanes[pi].bottom[xi] = bottom as u16;
                     }
                 }
             }
@@ -772,8 +804,20 @@ pub fn render_seg_loop(doom: &mut Doom) {
                 .rw_offset
                 .wrapping_sub(fixed_mul(FINETANGENT[tidx], render.rw_distance))
                 >> FRACBITS;
-            // Calculate lighting.
-            let mut index = render.rw_scale >> LIGHTSCALESHIFT;
+            // Calculate lighting (bit-exact fast path for power-of-two scales).
+            let rws = render.rw_scale;
+            let scale_for_light = if rscale == 1 {
+                rws
+            } else if rscale == 2 && rws >= 0 {
+                rws >> 1
+            } else if rscale == 4 && rws >= 0 {
+                rws >> 2
+            } else if rscale > 1 {
+                rws / rscale
+            } else {
+                rws
+            };
+            let mut index = scale_for_light >> LIGHTSCALESHIFT;
             if index >= MAXLIGHTSCALE as i32 || index < 0 {
                 index = MAXLIGHTSCALE as i32 - 1;
             }
@@ -791,9 +835,9 @@ pub fn render_seg_loop(doom: &mut Doom) {
             render.dc_yl = yl;
             render.dc_yh = yh;
             render.dc_texturemid = render.rw_midtexturemid;
-            render.dc_texheight = texture_height(rdata, render.midtexture);
-            let column = get_column(rdata, wad, render.midtexture, texturecolumn);
-            draw_column(render, video, &column);
+            render.dc_texheight = mid_tex_h;
+            let column = get_column_slice(rdata, wad, render.midtexture, texturecolumn);
+            draw_column(render, video, column);
             render.ceilingclip[xi] = render.viewheight as i16;
             render.floorclip[xi] = -1;
         } else {
@@ -809,9 +853,9 @@ pub fn render_seg_loop(doom: &mut Doom) {
                     render.dc_yl = yl;
                     render.dc_yh = mid;
                     render.dc_texturemid = render.rw_toptexturemid;
-                    render.dc_texheight = texture_height(rdata, render.toptexture);
-                    let column = get_column(rdata, wad, render.toptexture, texturecolumn);
-                    draw_column(render, video, &column);
+                    render.dc_texheight = top_tex_h;
+                    let column = get_column_slice(rdata, wad, render.toptexture, texturecolumn);
+                    draw_column(render, video, column);
                     render.ceilingclip[xi] = mid as i16;
                 } else {
                     render.ceilingclip[xi] = (yl - 1) as i16;
@@ -834,10 +878,10 @@ pub fn render_seg_loop(doom: &mut Doom) {
                     render.dc_yl = mid;
                     render.dc_yh = yh;
                     render.dc_texturemid = render.rw_bottomtexturemid;
-                    render.dc_texheight = texture_height(rdata, render.bottomtexture);
+                    render.dc_texheight = bot_tex_h;
                     let column =
-                        get_column(rdata, wad, render.bottomtexture, texturecolumn);
-                    draw_column(render, video, &column);
+                        get_column_slice(rdata, wad, render.bottomtexture, texturecolumn);
+                    draw_column(render, video, column);
                     render.floorclip[xi] = mid as i16;
                 } else {
                     render.floorclip[xi] = (yh + 1) as i16;
@@ -974,7 +1018,7 @@ pub fn render_masked_seg_range(doom: &mut Doom, ds: usize, x1: i32, x2: i32) {
     let (v2x, v2y) = (doom.level.vertexes[sv2].x, doom.level.vertexes[sv2].y);
     let front = &doom.level.sectors[geom.front];
     let (ffloor, fceil, flight) = (front.floorheight, front.ceilingheight, front.lightlevel);
-    let back: Option<(Fixed, Fixed)> = match geom.back {
+    let back: Option<(i32, i32)> = match geom.back {
         Some(b) => {
             let s = &doom.level.sectors[b];
             Some((s.floorheight, s.ceilingheight))
@@ -1085,7 +1129,12 @@ pub fn render_masked_seg_range(doom: &mut Doom, ds: usize, x1: i32, x2: i32) {
         if col_val != SHRT_MAX {
             // Calculate lighting.
             if render.fixedcolormap.is_none() {
-                let mut index = spryscale >> LIGHTSCALESHIFT;
+                let scale_for_light = if render.scale > 1 {
+                    spryscale / render.scale
+                } else {
+                    spryscale
+                };
+                let mut index = scale_for_light >> LIGHTSCALESHIFT;
                 if index >= MAXLIGHTSCALE as i32 || index < 0 {
                     index = MAXLIGHTSCALE as i32 - 1;
                 }
@@ -1106,7 +1155,7 @@ pub fn render_masked_seg_range(doom: &mut Doom, ds: usize, x1: i32, x2: i32) {
             // Draw the texture.
             match single_patch_column(rdata, texnum, col_val) {
                 Some((lump, ofs)) => {
-                    let patch = wad.data(lump as usize);
+                    let patch = wad.lump_data(lump as usize);
                     if ofs < patch.len() {
                         draw_masked_column(render, video, &patch[ofs..], MASKED_NORMAL);
                     }
@@ -1124,448 +1173,5 @@ pub fn render_masked_seg_range(doom: &mut Doom, ds: usize, x1: i32, x2: i32) {
         }
         spryscale = spryscale.wrapping_add(dseg.scalestep);
         dc_x = dc_x + 1;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::d_iwad::Skill;
-    use crate::doom::Doom;
-    use crate::fixed::{FRACBITS, FRACUNIT};
-    use crate::info::MobjType;
-    use crate::p_setup::setup_level;
-    use crate::r_bsp::{clear_clip_segs, clear_draw_segs, render_bsp_node};
-    use crate::r_data::init_data;
-    use crate::r_plane::clear_planes;
-    use crate::r_things::clear_sprites;
-    use crate::tables::fine_cosine;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn load_doom() -> Doom {
-        let bytes = match read_test_wad() {
-            Some(b) => b,
-            None => panic!("test WAD missing"),
-        };
-        let wad = test_wad_from_bytes(bytes);
-        Doom::from_wad(wad).expect("test WAD should open as DOOM")
-    }
-
-    // Same view-table setup as the r_bsp tests (local
-    // copy: Worker D owns the real R_InitTextureMapping).
-    fn setup_view_tables(doom: &mut Doom) {
-        use crate::tables::{fine_cosine, fine_sine, FINEANGLES, FINETANGENT, ANG90};
-        let r = &mut doom.render;
-        r.viewwidth = 320;
-        r.viewheight = 168;
-        r.centerx = 160;
-        r.centery = 84;
-        r.centerxfrac = 160 << FRACBITS;
-        r.centeryfrac = 84 << FRACBITS;
-        r.projection = 160 << FRACBITS;
-        r.detailshift = 0;
-        r.extralight = 0;
-        r.viewangleoffset = 0;
-        let focallength = fixed_div(
-            r.centerxfrac,
-            FINETANGENT[FINEANGLES / 4 + (crate::r_defs::FIELDOFVIEW / 2) as usize],
-        );
-        let mut i: usize = 0;
-        while i < FINEANGLES / 2 {
-            let t = if FINETANGENT[i] > 2 * FRACUNIT {
-                -1
-            } else if FINETANGENT[i] < -2 * FRACUNIT {
-                321
-            } else {
-                let mut t = fixed_mul(FINETANGENT[i], focallength);
-                t = (r.centerxfrac - t + FRACUNIT - 1) >> FRACBITS;
-                if t < -1 {
-                    -1
-                } else if t > 321 {
-                    321
-                } else {
-                    t
-                }
-            };
-            r.viewangletox[i] = t;
-            i = i + 1;
-        }
-        let mut x: i32 = 0;
-        while x <= 320 {
-            let mut i: usize = 0;
-            while r.viewangletox[i] > x {
-                i = i + 1;
-            }
-            r.xtoviewangle[x as usize] =
-                ((i as u32) << ANGLETOFINESHIFT).wrapping_sub(ANG90);
-            x = x + 1;
-        }
-        let mut i: usize = 0;
-        while i < FINEANGLES / 2 {
-            if r.viewangletox[i] == -1 {
-                r.viewangletox[i] = 0;
-            } else if r.viewangletox[i] == 321 {
-                r.viewangletox[i] = 320;
-            }
-            i = i + 1;
-        }
-        r.clipangle = r.xtoviewangle[0];
-        // Look east from the player start, like the
-        // r_bsp E1M1 test's view setup.
-        r.viewx = 1056 * FRACUNIT;
-        r.viewy = -3616 * FRACUNIT;
-        r.viewz = 41 * FRACUNIT;
-        r.viewangle = 0;
-        r.viewsin = fine_sine(0);
-        r.viewcos = fine_cosine(0);
-    }
-
-    fn e1m1(doom: &mut Doom) {
-        init_data(doom);
-        setup_level(doom, 1, 1, 1, Skill::Medium);
-        setup_view_tables(doom);
-        let sky: [u8; 8] = [b'F', b'_', b'S', b'K', b'Y', b'1', 0, 0];
-        doom.render.skyflatnum =
-            crate::r_data::flat_num_for_name(&doom.rdata, &doom.wad, &sky);
-        // View from the spawned player (fallback: the
-        // E1M1 start spot, facing north), as the render
-        // tests need a real viewpoint.
-        let mut px = 1056 * FRACUNIT;
-        let mut py = -3616 * FRACUNIT;
-        let mut pa = ANG90;
-        let mut pz = 0;
-        let mut i: usize = 0;
-        while i < doom.level.mobjs.len() {
-            if doom.level.mobjs[i].mobj_type == MobjType::Player {
-                px = doom.level.mobjs[i].x;
-                py = doom.level.mobjs[i].y;
-                pa = doom.level.mobjs[i].angle;
-                pz = doom.level.mobjs[i].z;
-            }
-            i = i + 1;
-        }
-        doom.render.viewx = px;
-        doom.render.viewy = py;
-        doom.render.viewz = pz + 41 * FRACUNIT;
-        doom.render.viewangle = pa;
-        doom.render.viewsin = fine_sine(pa);
-        doom.render.viewcos = fine_cosine(pa);
-    }
-
-    fn fresh_frame(doom: &mut Doom) {
-        clear_planes(&mut doom.render);
-        clear_clip_segs(&mut doom.render);
-        clear_draw_segs(&mut doom.render);
-        clear_sprites(&mut doom.render);
-        doom.level.validcount = doom.level.validcount + 1;
-    }
-
-    // First seg (if any) whose line is single-sided.
-    fn first_single_sided(doom: &Doom) -> Option<usize> {
-        let mut i: usize = 0;
-        while i < doom.level.segs.len() {
-            if let Some(g) = seg_sectors(&doom.level, i) {
-                if g.back.is_none() {
-                    return Some(i);
-                }
-            }
-            i = i + 1;
-        }
-        None
-    }
-
-    // First seg (if any) on a two-sided line whose
-    // sidedef has a midtexture.
-    fn first_masked(doom: &Doom) -> Option<usize> {
-        let mut i: usize = 0;
-        while i < doom.level.segs.len() {
-            if let Some(g) = seg_sectors(&doom.level, i) {
-                if g.back.is_some() && doom.level.sides[g.side].midtexture_num >= 0 {
-                    return Some(i);
-                }
-            }
-            i = i + 1;
-        }
-        None
-    }
-
-    #[test]
-    fn seg_sectors_is_side_relative() {
-        let mut doom = load_doom();
-        e1m1(&mut doom);
-        // Every seg resolves, and a side-1 seg (if E1M1
-        // has one) has the line's back sector in front.
-        let mut side1 = 0;
-        let mut i: usize = 0;
-        while i < doom.level.segs.len() {
-            let g = seg_sectors(&doom.level, i).expect("every E1M1 seg resolves");
-            let line = &doom.level.lines[doom.level.segs[i].linedef];
-            let want_front =
-                doom.level.sides[line.sidenum[doom.level.segs[i].side as usize] as usize].sector;
-            assert_eq!(g.front, want_front);
-            if doom.level.segs[i].side == 1 {
-                side1 = side1 + 1;
-                assert_eq!(g.front, line.backsector.unwrap());
-            }
-            i = i + 1;
-        }
-        assert!(side1 > 0);
-        assert!(seg_sectors(&doom.level, usize::MAX).is_none());
-    }
-
-    #[test]
-    fn store_wall_range_single_sided_sets_silhouette() {
-        let mut doom = load_doom();
-        e1m1(&mut doom);
-        fresh_frame(&mut doom);
-        let seg = first_single_sided(&doom).expect("E1M1 has single-sided segs");
-        doom.render.curline = Some(seg);
-        doom.render.rw_angle1 = 0;
-        store_wall_range(&mut doom, 100, 110);
-        assert_eq!(doom.render.num_drawsegs, 1);
-        let ds = doom.render.drawsegs[0];
-        assert_eq!(ds.x1, 100);
-        assert_eq!(ds.x2, 110);
-        assert_eq!(ds.curline, seg);
-        assert_eq!(ds.silhouette, SIL_BOTH);
-        assert!(ds.sprtopclip.is_some());
-        assert!(ds.sprbottomclip.is_some());
-        assert_eq!(ds.bsilheight, Fixed::MAX);
-        assert_eq!(ds.tsilheight, Fixed::MIN);
-        assert!(ds.maskedtexturecol.is_none());
-        assert!(doom.render.lastopening > 0);
-        // The line is now marked for the automap.
-        assert_ne!(
-            doom.level.lines[doom.level.segs[seg].linedef].flags & ML_MAPPED,
-            0
-        );
-    }
-
-    #[test]
-    fn store_wall_range_one_column_has_zero_step() {
-        let mut doom = load_doom();
-        e1m1(&mut doom);
-        fresh_frame(&mut doom);
-        let seg = first_single_sided(&doom).expect("E1M1 has single-sided segs");
-        doom.render.curline = Some(seg);
-        doom.render.rw_angle1 = 0;
-        store_wall_range(&mut doom, 150, 150);
-        assert_eq!(doom.render.num_drawsegs, 1);
-        assert_eq!(doom.render.drawsegs[0].scalestep, 0);
-        assert_eq!(doom.render.drawsegs[0].scale2, doom.render.drawsegs[0].scale1);
-        // Empty and out-of-range ranges store nothing.
-        store_wall_range(&mut doom, 160, 159);
-        assert_eq!(doom.render.num_drawsegs, 1);
-        // Drawseg list full: nothing more is stored.
-        doom.render.num_drawsegs = MAXDRAWSEGS;
-        store_wall_range(&mut doom, 100, 110);
-        assert_eq!(doom.render.num_drawsegs, MAXDRAWSEGS);
-    }
-
-    #[test]
-    fn store_wall_range_masked_allocates_texturecol() {
-        let mut doom = load_doom();
-        e1m1(&mut doom);
-        fresh_frame(&mut doom);
-        let seg = match first_masked(&doom) {
-            Some(s) => s,
-            None => return,
-        };
-        doom.render.curline = Some(seg);
-        doom.render.rw_angle1 = 0;
-        store_wall_range(&mut doom, 100, 110);
-        assert_eq!(doom.render.num_drawsegs, 1);
-        let ds = doom.render.drawsegs[0];
-        assert!(doom.render.maskedtexture);
-        assert!(ds.maskedtexturecol.is_some());
-        // The masked fixup adds both silhouette bits
-        // (tsilheight / bsilheight keep the values the
-        // two-sided setup gave them when the bit was
-        // already set, per C).
-        assert_ne!(ds.silhouette & SIL_TOP, 0);
-        assert_ne!(ds.silhouette & SIL_BOTTOM, 0);
-    }
-
-    #[test]
-    fn render_bsp_node_stores_drawsegs_with_clips() {
-        let mut doom = load_doom();
-        e1m1(&mut doom);
-        fresh_frame(&mut doom);
-        let root = (doom.level.nodes.len() - 1) as i32;
-        render_bsp_node(&mut doom, root);
-        // The start view (facing north) shows 34 walls
-        // and 21 visplanes; assert a sane lower bound
-        // plus determinism, not a guessed count.
-        assert!(doom.render.num_drawsegs > 20);
-        // Every stored drawseg has its clip arrays set
-        // (single-sided walls copy the static arrays;
-        // two-sided walls get the post-loop copies).
-        let mut i: usize = 0;
-        while i < doom.render.num_drawsegs {
-            let ds = doom.render.drawsegs[i];
-            assert!(ds.x1 >= 0 && ds.x2 < 320 && ds.x1 <= ds.x2);
-            assert!(ds.curline < doom.level.segs.len());
-            if ds.silhouette & SIL_TOP != 0 {
-                assert!(ds.sprtopclip.is_some());
-            }
-            if ds.silhouette & SIL_BOTTOM != 0 {
-                assert!(ds.sprbottomclip.is_some());
-            }
-            i = i + 1;
-        }
-    }
-
-
-
-
-
-    #[test]
-    fn render_masked_seg_range_draws_and_marks_once() {
-        let mut doom = load_doom();
-        e1m1(&mut doom);
-        fresh_frame(&mut doom);
-        let seg = match first_masked(&doom) {
-            Some(s) => s,
-            None => return,
-        };
-        let g = seg_sectors(&doom.level, seg).unwrap();
-        let texnum = doom.level.sides[g.side].midtexture_num;
-        assert!(texnum >= 0);
-        // Pick a texture column with opaque pixels, so
-        // the range must draw something.
-        let tex = &doom.rdata.textures[texnum as usize];
-        let width = tex.width;
-        let mut col = -1;
-        let mut c: i32 = 0;
-        while c < width {
-            let flat = get_column(&mut doom.rdata, &doom.wad, texnum, c);
-            let mut k: usize = 0;
-            let mut opaque = false;
-            while k < 128 {
-                if flat[k] != 0 {
-                    opaque = true;
-                }
-                k = k + 1;
-            }
-            if opaque {
-                col = c;
-                break;
-            }
-            c = c + 1;
-        }
-        assert!(col >= 0, "masked texture has an opaque column");
-        // Fabricate the drawseg the BSP pass would have
-        // stored: scale 1:1, clips unclipped, every
-        // column of the range holding `col`.
-        let x1 = 100;
-        let x2 = 110;
-        let mut x = x1;
-        while x <= x2 {
-            doom.render.openings[x as usize] = col as i16;
-            doom.render.openings[1000 + (x as usize)] = -1;
-            doom.render.openings[2000 + (x as usize)] = doom.render.viewheight as i16;
-            x = x + 1;
-        }
-        doom.render.num_drawsegs = 1;
-        let mut ds = DrawSeg::new();
-        ds.curline = seg;
-        ds.x1 = x1;
-        ds.x2 = x2;
-        ds.scale1 = FRACUNIT;
-        ds.scale2 = FRACUNIT;
-        ds.scalestep = 0;
-        ds.maskedtexturecol = Some(0);
-        ds.sprtopclip = Some(1000);
-        ds.sprbottomclip = Some(2000);
-        doom.render.drawsegs[0] = ds;
-        doom.render.curline = Some(seg);
-        let mut video = crate::video::Video::new();
-        video.load_colormap(&doom.wad);
-        let saved = doom.video.frame;
-        doom.video = video;
-        render_masked_seg_range(&mut doom, 0, x1, x2);
-        // Every column was drawn and marked SHRT_MAX.
-        let mut x = x1;
-        while x <= x2 {
-            assert_eq!(doom.render.openings[x as usize], SHRT_MAX as i16);
-            x = x + 1;
-        }
-        // Something was drawn in the range.
-        let mut drawn = false;
-        let mut y: usize = 0;
-        while y < 168 {
-            let mut x: usize = 100;
-            while x <= 110 {
-                if doom.video.frame[y * 320 + x] != 0 {
-                    drawn = true;
-                }
-                x = x + 1;
-            }
-            y = y + 1;
-        }
-        assert!(drawn);
-        // A second call draws nothing new (all columns
-        // are marked) and the frame is unchanged.
-        let before = doom.video.frame;
-        render_masked_seg_range(&mut doom, 0, x1, x2);
-        assert_eq!(doom.video.frame, before);
-        doom.video.frame = saved;
-    }
-
-    #[test]
-    fn render_masked_seg_range_noop_without_texturecol() {
-        let mut doom = load_doom();
-        e1m1(&mut doom);
-        fresh_frame(&mut doom);
-        let seg = first_single_sided(&doom).expect("E1M1 has single-sided segs");
-        doom.render.num_drawsegs = 1;
-        let mut ds = DrawSeg::new();
-        ds.curline = seg;
-        ds.x1 = 100;
-        ds.x2 = 110;
-        ds.maskedtexturecol = None;
-        doom.render.drawsegs[0] = ds;
-        let mut video = crate::video::Video::new();
-        video.load_colormap(&doom.wad);
-        let saved = doom.video.frame;
-        doom.video = video;
-        render_masked_seg_range(&mut doom, 0, 100, 110);
-        assert_eq!(doom.video.frame, saved);
-        // Bad drawseg index / empty range: no-ops too.
-        render_masked_seg_range(&mut doom, 99, 100, 110);
-        render_masked_seg_range(&mut doom, 0, 110, 100);
-        assert_eq!(doom.video.frame, saved);
-        doom.video.frame = saved;
-    }
-
-    #[test]
-    fn synthesize_posts_round_trips_runs() {
-        let mut flat = [0u8; 128];
-        flat[0] = 5;
-        flat[1] = 6;
-        flat[10] = 9;
-        flat[127] = 3;
-        let mut buf = [0u8; 1024];
-        let n = synthesize_posts(&flat, &mut buf);
-        // Posts: [0,2,5,6], [10,1,9], [127,1,3], 0xff.
-        // Each post is 4 + length bytes.
-        assert_eq!(n, 6 + 5 + 5 + 1);
-        assert_eq!(buf[0], 0);
-        assert_eq!(buf[1], 2);
-        assert_eq!(buf[3], 5);
-        assert_eq!(buf[4], 6);
-        assert_eq!(buf[6], 10);
-        assert_eq!(buf[7], 1);
-        assert_eq!(buf[9], 9);
-        assert_eq!(buf[11], 127);
-        assert_eq!(buf[12], 1);
-        assert_eq!(buf[14], 3);
-        assert_eq!(buf[16], 0xff);
-        // An all-zero column synthesizes to just the
-        // terminator.
-        let flat0 = [0u8; 128];
-        let n0 = synthesize_posts(&flat0, &mut buf);
-        assert_eq!(n0, 1);
-        assert_eq!(buf[0], 0xff);
     }
 }

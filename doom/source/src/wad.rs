@@ -16,27 +16,13 @@ pub struct WadLump {
 }
 
 pub enum WadError {
-    TooSmall,
-    BadMagic,
-    BadDirectory,
-    BadLump,
+    TOOSMALL,
+    BADMAGIC,
+    BADDIRECTORY,
+    BADLUMP,
     // The WAD opened, but it holds neither MAP01 nor E1M1, so
     // d_iwad cannot identify it as a DOOM IWAD.
-    UnknownIwad,
-}
-
-// Manual Debug (no derives in the guest).
-impl std::fmt::Debug for WadError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let name = match self {
-            WadError::TooSmall => "TooSmall",
-            WadError::BadMagic => "BadMagic",
-            WadError::BadDirectory => "BadDirectory",
-            WadError::BadLump => "BadLump",
-            WadError::UnknownIwad => "UnknownIwad",
-        };
-        f.write_str(name)
-    }
+    UNKNOWNIWAD,
 }
 
 fn read_u32_le(data: &[u8], offset: usize) -> u32 {
@@ -49,27 +35,27 @@ fn read_u32_le(data: &[u8], offset: usize) -> u32 {
 impl Wad {
     pub fn open(data: Vec<u8>) -> Result<Wad, WadError> {
         if data.len() < 12 {
-            return Err(WadError::TooSmall);
+            return Err(WadError::TOOSMALL);
         }
         if data[0] != b'I' && data[0] != b'P' {
-            return Err(WadError::BadMagic);
+            return Err(WadError::BADMAGIC);
         }
         if data[1] != b'W' || data[2] != b'A' || data[3] != b'D' {
-            return Err(WadError::BadMagic);
+            return Err(WadError::BADMAGIC);
         }
         let numlumps = read_u32_le(&data, 4) as usize;
         let infotableofs = read_u32_le(&data, 8) as usize;
         // The directory must lie wholly inside the file.
         let dir_bytes = match numlumps.checked_mul(16) {
             Some(n) => n,
-            None => return Err(WadError::BadDirectory),
+            None => return Err(WadError::BADDIRECTORY),
         };
         let dir_end = match infotableofs.checked_add(dir_bytes) {
             Some(n) => n,
-            None => return Err(WadError::BadDirectory),
+            None => return Err(WadError::BADDIRECTORY),
         };
         if infotableofs > data.len() || dir_end > data.len() {
-            return Err(WadError::BadDirectory);
+            return Err(WadError::BADDIRECTORY);
         }
         let mut lumps: Vec<WadLump> = Vec::new();
         let mut i: usize = 0;
@@ -86,7 +72,7 @@ impl Wad {
             // Every lump's [position, position+size) must be in the file.
             let end = (position as u64) + (size as u64);
             if end > (data.len() as u64) {
-                return Err(WadError::BadLump);
+                return Err(WadError::BADLUMP);
             }
             lumps.push(WadLump {
                 name: name,
@@ -105,7 +91,7 @@ impl Wad {
         self.lumps.len()
     }
 
-    pub fn lump(&self, index: usize) -> Option<&WadLump> {
+    pub fn get_lump(&self, index: usize) -> Option<&WadLump> {
         self.lumps.get(index)
     }
 
@@ -142,7 +128,7 @@ impl Wad {
         self.find(&padded)
     }
 
-    pub fn data(&self, index: usize) -> &[u8] {
+    pub fn lump_data(&self, index: usize) -> &[u8] {
         let lump = match self.lumps.get(index) {
             Some(l) => l,
             None => return &[],
@@ -155,111 +141,7 @@ impl Wad {
         &self.data[start..end]
     }
 
-    pub fn len(&self) -> usize {
+    pub fn wad_len(&self) -> usize {
         self.data.len()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const TEST_WAD: &str = "/home/hatch/workspace/gamepkg-ports-staging/doom/DOOM.WAD";
-
-    fn load_test_wad() -> Wad {
-        let bytes = std::fs::read(TEST_WAD).expect("test WAD missing");
-        Wad::open(bytes).expect("test WAD should open")
-    }
-
-    #[test]
-    fn opens_real_wad_with_2194_lumps() {
-        let wad = load_test_wad();
-        assert_eq!(wad.lump_count(), 2194);
-        assert_eq!(wad.len(), 11159840);
-    }
-
-    #[test]
-    fn known_lumps_found_with_wad_sizes() {
-        let wad = load_test_wad();
-        let title = wad.find_str("TITLEPIC").expect("TITLEPIC");
-        assert_eq!(wad.lump(title).unwrap().size, 68168);
-        assert_eq!(wad.data(title).len(), 68168);
-        let pal = wad.find_str("PLAYPAL").expect("PLAYPAL");
-        assert_eq!(wad.lump(pal).unwrap().size, 10752);
-        let cmap = wad.find_str("COLORMAP").expect("COLORMAP");
-        assert_eq!(wad.lump(cmap).unwrap().size, 8704);
-        // E1M1 is a zero-size marker lump: found, but empty.
-        let e1m1 = wad.find_str("E1M1").expect("E1M1");
-        assert_eq!(wad.lump(e1m1).unwrap().size, 0);
-        assert_eq!(wad.data(e1m1).len(), 0);
-    }
-
-    #[test]
-    fn find_exact_8_byte_name() {
-        let wad = load_test_wad();
-        let name: [u8; 8] = [b'P', b'L', b'A', b'Y', b'P', b'A', b'L', 0];
-        assert_eq!(wad.find(&name), wad.find_str("PLAYPAL"));
-    }
-
-    #[test]
-    fn missing_name_returns_none() {
-        let wad = load_test_wad();
-        assert!(wad.find_str("NOPE1234").is_none());
-        assert!(wad.find_str("NOTHERE").is_none());
-        assert!(wad.lump(2194).is_none());
-        assert_eq!(wad.data(2194).len(), 0);
-    }
-
-    #[test]
-    fn truncated_and_bad_magic_rejected() {
-        // Too small for a header.
-        let r = Wad::open(vec![0u8; 11]);
-        assert!(matches_error(&r, 0));
-        // Bad magic.
-        let mut bad = vec![0u8; 12];
-        bad[0] = b'X';
-        bad[1] = b'W';
-        bad[2] = b'A';
-        bad[3] = b'D';
-        let r = Wad::open(bad);
-        assert!(matches_error(&r, 1));
-        // Directory past end of file.
-        let mut bad_dir = vec![0u8; 12];
-        bad_dir[0] = b'I';
-        bad_dir[1] = b'W';
-        bad_dir[2] = b'A';
-        bad_dir[3] = b'D';
-        bad_dir[4] = 1;
-        bad_dir[8] = 100;
-        let r = Wad::open(bad_dir);
-        assert!(matches_error(&r, 2));
-        // Lump out of range.
-        let mut bad_lump = vec![0u8; 12 + 16];
-        bad_lump[0] = b'I';
-        bad_lump[1] = b'W';
-        bad_lump[2] = b'A';
-        bad_lump[3] = b'D';
-        bad_lump[4] = 1;
-        bad_lump[8] = 12;
-        bad_lump[12] = 100;
-        bad_lump[16] = 100;
-        let r = Wad::open(bad_lump);
-        assert!(matches_error(&r, 3));
-    }
-
-    // WadError has no Debug (no derives in the guest), so tests
-    // classify errors by code: 0 TooSmall, 1 BadMagic,
-    // 2 BadDirectory, 3 BadLump, 4 UnknownIwad.
-    fn matches_error(r: &Result<Wad, WadError>, code: u32) -> bool {
-        match r {
-            Ok(_) => false,
-            Err(e) => match e {
-                WadError::TooSmall => code == 0,
-                WadError::BadMagic => code == 1,
-                WadError::BadDirectory => code == 2,
-                WadError::BadLump => code == 3,
-                WadError::UnknownIwad => code == 4,
-            },
-        }
     }
 }

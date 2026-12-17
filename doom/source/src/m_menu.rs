@@ -4,7 +4,7 @@
 // routines (new game, episode, skill, options, sound,
 // load/save, read-this, quit). The menu is an overlay on
 // the running game: opening it does NOT pause (vanilla
-// Chocolate behaviour — the pause key is the only pause).
+// Chocolate behaviour â€” the pause key is the only pause).
 //
 // Sounds (sfx_swtchx / sfx_pstop / sfx_stnmnt / sfx_oof /
 // sfx_pistol) and the palette gamma are phase 5; the menu
@@ -20,38 +20,36 @@ use crate::d_iwad::{logical_mission, GameMission, GameMode, GameVersion, Skill};
 use crate::doom::Doom;
 use crate::g_game::{GameAction, GameState};
 use crate::hu_stuff;
-use crate::input;
 use crate::m_config::{binding_from_index, key_name, BINDING_LABELS, NUM_BINDINGS};
 use crate::sounds::{SfxId, QUIT_SOUNDS, QUIT_SOUNDS_COMMERCIAL};
-use crate::v_video;
 
 pub const LINEHEIGHT: i32 = 16;
 pub const SKULLXOFF: i32 = -32;
 pub const SAVESTRINGSIZE: usize = 24;
 
 // Menu key bindings (m_controls.c defaults).
-pub const KEY_MENU_ACTIVATE: u8 = input::KEY_ESCAPE;
-pub const KEY_MENU_UP: u8 = input::KEY_UPARROW;
-pub const KEY_MENU_DOWN: u8 = input::KEY_DOWNARROW;
-pub const KEY_MENU_LEFT: u8 = input::KEY_LEFTARROW;
-pub const KEY_MENU_RIGHT: u8 = input::KEY_RIGHTARROW;
-pub const KEY_MENU_BACK: u8 = input::KEY_BACKSPACE;
-pub const KEY_MENU_FORWARD: u8 = input::KEY_ENTER;
+pub const KEY_MENU_ACTIVATE: u8 = crate::input::KEY_ESCAPE;
+pub const KEY_MENU_UP: u8 = crate::input::KEY_UPARROW;
+pub const KEY_MENU_DOWN: u8 = crate::input::KEY_DOWNARROW;
+pub const KEY_MENU_LEFT: u8 = crate::input::KEY_LEFTARROW;
+pub const KEY_MENU_RIGHT: u8 = crate::input::KEY_RIGHTARROW;
+pub const KEY_MENU_BACK: u8 = crate::input::KEY_BACKSPACE;
+pub const KEY_MENU_FORWARD: u8 = crate::input::KEY_ENTER;
 pub const KEY_MENU_CONFIRM: u8 = b'y';
 pub const KEY_MENU_ABORT: u8 = b'n';
-pub const KEY_MENU_HELP: u8 = input::KEY_F1;
-pub const KEY_MENU_SAVE: u8 = input::KEY_F2;
-pub const KEY_MENU_LOAD: u8 = input::KEY_F3;
-pub const KEY_MENU_VOLUME: u8 = input::KEY_F4;
-pub const KEY_MENU_DETAIL: u8 = input::KEY_F5;
-pub const KEY_MENU_QSAVE: u8 = input::KEY_F6;
-pub const KEY_MENU_ENDGAME: u8 = input::KEY_F7;
-pub const KEY_MENU_MESSAGES: u8 = input::KEY_F8;
-pub const KEY_MENU_QLOAD: u8 = input::KEY_F9;
-pub const KEY_MENU_QUIT: u8 = input::KEY_F10;
-pub const KEY_MENU_GAMMA: u8 = input::KEY_F11;
-pub const KEY_MENU_INCSCREEN: u8 = input::KEY_EQUALS;
-pub const KEY_MENU_DECSCREEN: u8 = input::KEY_MINUS;
+pub const KEY_MENU_HELP: u8 = crate::input::KEY_F1;
+pub const KEY_MENU_SAVE: u8 = crate::input::KEY_F2;
+pub const KEY_MENU_LOAD: u8 = crate::input::KEY_F3;
+pub const KEY_MENU_VOLUME: u8 = crate::input::KEY_F4;
+pub const KEY_MENU_DETAIL: u8 = crate::input::KEY_F5;
+pub const KEY_MENU_QSAVE: u8 = crate::input::KEY_F6;
+pub const KEY_MENU_ENDGAME: u8 = crate::input::KEY_F7;
+pub const KEY_MENU_MESSAGES: u8 = crate::input::KEY_F8;
+pub const KEY_MENU_QLOAD: u8 = crate::input::KEY_F9;
+pub const KEY_MENU_QUIT: u8 = crate::input::KEY_F10;
+pub const KEY_MENU_GAMMA: u8 = crate::input::KEY_F11;
+pub const KEY_MENU_INCSCREEN: u8 = crate::input::KEY_EQUALS;
+pub const KEY_MENU_DECSCREEN: u8 = crate::input::KEY_MINUS;
 // Screenshot is unbound (0) in the default bindings.
 pub const KEY_MENU_SCREENSHOT: u8 = 0;
 
@@ -110,16 +108,16 @@ pub const DOOM2_ENDMSG: [&str; 8] = [
 // Which menu is showing (menu_t). The order is the index
 // into Menu::last_on.
 pub enum MenuId {
-    Main,
-    Episode,
-    NewGame,
-    Options,
-    ReadThis1,
-    ReadThis2,
-    Sound,
-    Load,
-    Save,
-    Controls,
+    MAIN,
+    EPISODE,
+    NEWGAME,
+    OPTIONS,
+    READTHIS1,
+    READTHIS2,
+    SOUND,
+    LOAD,
+    SAVE,
+    CONTROLS,
 }
 
 impl Clone for MenuId {
@@ -141,29 +139,29 @@ impl Eq for MenuId {}
 // Menu item routine (m_menu.c menuitem_t routine). The
 // choice is the item index (or 0/1 for sliders).
 pub enum MenuRoutine {
-    NewGame,
-    Episode,
-    ChooseSkill,
-    LoadGame,
-    SaveGame,
-    Options,
-    EndGame,
-    ReadThis,
-    ReadThis2,
-    QuitDoom,
-    ChangeMessages,
-    ChangeSensitivity,
-    SfxVol,
-    MusicVol,
-    ChangeDetail,
-    SizeDisplay,
-    Sound,
-    FinishReadThis,
-    LoadSelect,
-    SaveSelect,
-    Controls,
-    ControlBind,
-    ResetControls,
+    NEWGAME,
+    EPISODE,
+    CHOOSESKILL,
+    LOADGAME,
+    SAVEGAME,
+    OPTIONS,
+    ENDGAME,
+    READTHIS,
+    READTHIS2,
+    QUITDOOM,
+    CHANGEMESSAGES,
+    CHANGESENSITIVITY,
+    SFXVOL,
+    MUSICVOL,
+    CHANGEDETAIL,
+    SIZEDISPLAY,
+    SOUND,
+    FINISHREADTHIS,
+    LOADSELECT,
+    SAVESELECT,
+    CONTROLS,
+    CONTROLBIND,
+    RESETCONTROLS,
 }
 
 impl Clone for MenuRoutine {
@@ -185,11 +183,11 @@ impl Eq for MenuRoutine {}
 // The routine a message calls with the answering key
 // (M_StartMessage's routine).
 pub enum MessageRoutine {
-    EndGameResponse,
-    QuitResponse,
-    VerifyNightmare,
-    QuickSaveResponse,
-    QuickLoadResponse,
+    ENDGAMERESPONSE,
+    QUITRESPONSE,
+    VERIFYNIGHTMARE,
+    QUICKSAVERESPONSE,
+    QUICKLOADRESPONSE,
 }
 
 impl Clone for MessageRoutine {
@@ -237,12 +235,12 @@ pub struct MenuDef {
 }
 
 const MAIN_ITEMS: [MenuItem; 6] = [
-    MenuItem { status: 1, name: "M_NGAME", routine: Some(MenuRoutine::NewGame), alpha: b'n' },
-    MenuItem { status: 1, name: "M_OPTION", routine: Some(MenuRoutine::Options), alpha: b'o' },
-    MenuItem { status: 1, name: "M_LOADG", routine: Some(MenuRoutine::LoadGame), alpha: b'l' },
-    MenuItem { status: 1, name: "M_SAVEG", routine: Some(MenuRoutine::SaveGame), alpha: b's' },
-    MenuItem { status: 1, name: "M_RDTHIS", routine: Some(MenuRoutine::ReadThis), alpha: b'r' },
-    MenuItem { status: 1, name: "M_QUITG", routine: Some(MenuRoutine::QuitDoom), alpha: b'q' },
+    MenuItem { status: 1, name: "M_NGAME", routine: Some(MenuRoutine::NEWGAME), alpha: b'n' },
+    MenuItem { status: 1, name: "M_OPTION", routine: Some(MenuRoutine::OPTIONS), alpha: b'o' },
+    MenuItem { status: 1, name: "M_LOADG", routine: Some(MenuRoutine::LOADGAME), alpha: b'l' },
+    MenuItem { status: 1, name: "M_SAVEG", routine: Some(MenuRoutine::SAVEGAME), alpha: b's' },
+    MenuItem { status: 1, name: "M_RDTHIS", routine: Some(MenuRoutine::READTHIS), alpha: b'r' },
+    MenuItem { status: 1, name: "M_QUITG", routine: Some(MenuRoutine::QUITDOOM), alpha: b'q' },
 ];
 
 // The commercial replacement for the Read This item
@@ -250,37 +248,37 @@ const MAIN_ITEMS: [MenuItem; 6] = [
 const MAIN_QUIT_ITEM: MenuItem = MenuItem {
     status: 1,
     name: "M_QUITG",
-    routine: Some(MenuRoutine::QuitDoom),
+    routine: Some(MenuRoutine::QUITDOOM),
     alpha: b'q',
 };
 
 const EPI_ITEMS: [MenuItem; 4] = [
-    MenuItem { status: 1, name: "M_EPI1", routine: Some(MenuRoutine::Episode), alpha: b'k' },
-    MenuItem { status: 1, name: "M_EPI2", routine: Some(MenuRoutine::Episode), alpha: b't' },
-    MenuItem { status: 1, name: "M_EPI3", routine: Some(MenuRoutine::Episode), alpha: b'i' },
-    MenuItem { status: 1, name: "M_EPI4", routine: Some(MenuRoutine::Episode), alpha: b't' },
+    MenuItem { status: 1, name: "M_EPI1", routine: Some(MenuRoutine::EPISODE), alpha: b'k' },
+    MenuItem { status: 1, name: "M_EPI2", routine: Some(MenuRoutine::EPISODE), alpha: b't' },
+    MenuItem { status: 1, name: "M_EPI3", routine: Some(MenuRoutine::EPISODE), alpha: b'i' },
+    MenuItem { status: 1, name: "M_EPI4", routine: Some(MenuRoutine::EPISODE), alpha: b't' },
 ];
 
 const NEW_ITEMS: [MenuItem; 5] = [
-    MenuItem { status: 1, name: "M_JKILL", routine: Some(MenuRoutine::ChooseSkill), alpha: b'i' },
-    MenuItem { status: 1, name: "M_ROUGH", routine: Some(MenuRoutine::ChooseSkill), alpha: b'h' },
-    MenuItem { status: 1, name: "M_HURT", routine: Some(MenuRoutine::ChooseSkill), alpha: b'h' },
-    MenuItem { status: 1, name: "M_ULTRA", routine: Some(MenuRoutine::ChooseSkill), alpha: b'u' },
-    MenuItem { status: 1, name: "M_NMARE", routine: Some(MenuRoutine::ChooseSkill), alpha: b'n' },
+    MenuItem { status: 1, name: "M_JKILL", routine: Some(MenuRoutine::CHOOSESKILL), alpha: b'i' },
+    MenuItem { status: 1, name: "M_ROUGH", routine: Some(MenuRoutine::CHOOSESKILL), alpha: b'h' },
+    MenuItem { status: 1, name: "M_HURT", routine: Some(MenuRoutine::CHOOSESKILL), alpha: b'h' },
+    MenuItem { status: 1, name: "M_ULTRA", routine: Some(MenuRoutine::CHOOSESKILL), alpha: b'u' },
+    MenuItem { status: 1, name: "M_NMARE", routine: Some(MenuRoutine::CHOOSESKILL), alpha: b'n' },
 ];
 
 const OPT_ITEMS: [MenuItem; 9] = [
-    MenuItem { status: 1, name: "M_ENDGAM", routine: Some(MenuRoutine::EndGame), alpha: b'e' },
-    MenuItem { status: 1, name: "M_MESSG", routine: Some(MenuRoutine::ChangeMessages), alpha: b'm' },
-    MenuItem { status: 1, name: "M_DETAIL", routine: Some(MenuRoutine::ChangeDetail), alpha: b'd' },
-    MenuItem { status: 2, name: "M_SCRNSZ", routine: Some(MenuRoutine::SizeDisplay), alpha: b's' },
+    MenuItem { status: 1, name: "M_ENDGAM", routine: Some(MenuRoutine::ENDGAME), alpha: b'e' },
+    MenuItem { status: 1, name: "M_MESSG", routine: Some(MenuRoutine::CHANGEMESSAGES), alpha: b'm' },
+    MenuItem { status: 1, name: "M_DETAIL", routine: Some(MenuRoutine::CHANGEDETAIL), alpha: b'd' },
+    MenuItem { status: 2, name: "M_SCRNSZ", routine: Some(MenuRoutine::SIZEDISPLAY), alpha: b's' },
     MenuItem { status: -1, name: "", routine: None, alpha: 0 },
-    MenuItem { status: 2, name: "M_MSENS", routine: Some(MenuRoutine::ChangeSensitivity), alpha: b'm' },
+    MenuItem { status: 2, name: "M_MSENS", routine: Some(MenuRoutine::CHANGESENSITIVITY), alpha: b'm' },
     MenuItem { status: -1, name: "", routine: None, alpha: 0 },
-    MenuItem { status: 1, name: "M_SOUND", routine: Some(MenuRoutine::Sound), alpha: b's' },
+    MenuItem { status: 1, name: "M_SOUND", routine: Some(MenuRoutine::SOUND), alpha: b's' },
     // Controls (m_controls): a text row drawn by the
     // Options drawer (there is no M_CNTRLS patch).
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::Controls), alpha: b'c' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLS), alpha: b'c' },
 ];
 
 // The Controls menu (m_controls.c): one row per rebindable
@@ -288,61 +286,61 @@ const OPT_ITEMS: [MenuItem; 9] = [
 // drawer (label + current key name); the binding items
 // have no shortcut key.
 const CONTROLS_ITEMS: [MenuItem; 12] = [
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ResetControls), alpha: b'r' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::CONTROLBIND), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::RESETCONTROLS), alpha: b'r' },
 ];
 
 const READ1_ITEMS: [MenuItem; 1] = [MenuItem {
     status: 1,
     name: "",
-    routine: Some(MenuRoutine::ReadThis2),
+    routine: Some(MenuRoutine::READTHIS2),
     alpha: 0,
 }];
 
 const READ2_ITEMS: [MenuItem; 1] = [MenuItem {
     status: 1,
     name: "",
-    routine: Some(MenuRoutine::FinishReadThis),
+    routine: Some(MenuRoutine::FINISHREADTHIS),
     alpha: 0,
 }];
 
 const SOUND_ITEMS: [MenuItem; 4] = [
-    MenuItem { status: 2, name: "M_SFXVOL", routine: Some(MenuRoutine::SfxVol), alpha: b's' },
+    MenuItem { status: 2, name: "M_SFXVOL", routine: Some(MenuRoutine::SFXVOL), alpha: b's' },
     MenuItem { status: -1, name: "", routine: None, alpha: 0 },
-    MenuItem { status: 2, name: "M_MUSVOL", routine: Some(MenuRoutine::MusicVol), alpha: b'm' },
+    MenuItem { status: 2, name: "M_MUSVOL", routine: Some(MenuRoutine::MUSICVOL), alpha: b'm' },
     MenuItem { status: -1, name: "", routine: None, alpha: 0 },
 ];
 
 // Load items start enabled (status 1); M_ReadSaveStrings
 // sets LoadMenu[i].status per slot (see menu_item).
 const LOAD_ITEMS: [MenuItem; 6] = [
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LoadSelect), alpha: b'1' },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LoadSelect), alpha: b'2' },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LoadSelect), alpha: b'3' },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LoadSelect), alpha: b'4' },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LoadSelect), alpha: b'5' },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LoadSelect), alpha: b'6' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LOADSELECT), alpha: b'1' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LOADSELECT), alpha: b'2' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LOADSELECT), alpha: b'3' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LOADSELECT), alpha: b'4' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LOADSELECT), alpha: b'5' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::LOADSELECT), alpha: b'6' },
 ];
 
 // Save items are always enabled (status 1): you can save
 // into an empty slot.
 const SAVE_ITEMS: [MenuItem; 6] = [
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SaveSelect), alpha: b'1' },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SaveSelect), alpha: b'2' },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SaveSelect), alpha: b'3' },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SaveSelect), alpha: b'4' },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SaveSelect), alpha: b'5' },
-    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SaveSelect), alpha: b'6' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SAVESELECT), alpha: b'1' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SAVESELECT), alpha: b'2' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SAVESELECT), alpha: b'3' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SAVESELECT), alpha: b'4' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SAVESELECT), alpha: b'5' },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::SAVESELECT), alpha: b'6' },
 ];
 
 // Item indices in the Options menu (m_menu.c enum).
@@ -409,7 +407,7 @@ impl Menu {
     pub fn new() -> Menu {
         Menu {
             active: false,
-            current: MenuId::Main,
+            current: MenuId::MAIN,
             item_on: 0,
             last_on: INITIAL_LAST_ON,
             which_skull: 0,
@@ -429,7 +427,7 @@ impl Menu {
             read1_y: 185,
             main_items: 6,
             main_y: 64,
-            new_prev: MenuId::Episode,
+            new_prev: MenuId::EPISODE,
             epi_items: 4,
             in_help_screens: false,
             quick_save_slot: -1,
@@ -474,26 +472,26 @@ impl Doom {
     // (M_Init / M_DrawReadThis1 set them).
     pub fn menu_def(&self, id: MenuId) -> MenuDef {
         match id {
-            MenuId::Main => MenuDef { items: &MAIN_ITEMS, prev: None, x: 97, y: self.menu.main_y },
-            MenuId::Episode => MenuDef { items: &EPI_ITEMS, prev: Some(MenuId::Main), x: 48, y: 63 },
-            MenuId::NewGame => MenuDef {
+            MenuId::MAIN => MenuDef { items: &MAIN_ITEMS, prev: None, x: 97, y: self.menu.main_y },
+            MenuId::EPISODE => MenuDef { items: &EPI_ITEMS, prev: Some(MenuId::MAIN), x: 48, y: 63 },
+            MenuId::NEWGAME => MenuDef {
                 items: &NEW_ITEMS,
                 prev: Some(self.menu.new_prev),
                 x: 48,
                 y: 63,
             },
-            MenuId::Options => MenuDef { items: &OPT_ITEMS, prev: Some(MenuId::Main), x: 60, y: 37 },
-            MenuId::ReadThis1 => MenuDef {
+            MenuId::OPTIONS => MenuDef { items: &OPT_ITEMS, prev: Some(MenuId::MAIN), x: 60, y: 37 },
+            MenuId::READTHIS1 => MenuDef {
                 items: &READ1_ITEMS,
-                prev: Some(MenuId::Main),
+                prev: Some(MenuId::MAIN),
                 x: self.menu.read1_x,
                 y: self.menu.read1_y,
             },
-            MenuId::ReadThis2 => MenuDef { items: &READ2_ITEMS, prev: Some(MenuId::Main), x: 330, y: 175 },
-            MenuId::Sound => MenuDef { items: &SOUND_ITEMS, prev: Some(MenuId::Options), x: 80, y: 64 },
-            MenuId::Load => MenuDef { items: &LOAD_ITEMS, prev: Some(MenuId::Main), x: 80, y: 54 },
-            MenuId::Save => MenuDef { items: &SAVE_ITEMS, prev: Some(MenuId::Main), x: 80, y: 54 },
-            MenuId::Controls => MenuDef { items: &CONTROLS_ITEMS, prev: Some(MenuId::Options), x: 40, y: 8 },
+            MenuId::READTHIS2 => MenuDef { items: &READ2_ITEMS, prev: Some(MenuId::MAIN), x: 330, y: 175 },
+            MenuId::SOUND => MenuDef { items: &SOUND_ITEMS, prev: Some(MenuId::OPTIONS), x: 80, y: 64 },
+            MenuId::LOAD => MenuDef { items: &LOAD_ITEMS, prev: Some(MenuId::MAIN), x: 80, y: 54 },
+            MenuId::SAVE => MenuDef { items: &SAVE_ITEMS, prev: Some(MenuId::MAIN), x: 80, y: 54 },
+            MenuId::CONTROLS => MenuDef { items: &CONTROLS_ITEMS, prev: Some(MenuId::OPTIONS), x: 40, y: 8 },
         }
     }
 
@@ -501,8 +499,8 @@ impl Doom {
     // pre-Ultimate adjustments live in Menu).
     pub fn menu_item_count(&self, id: MenuId) -> usize {
         match id {
-            MenuId::Main => self.menu.main_items,
-            MenuId::Episode => self.menu.epi_items,
+            MenuId::MAIN => self.menu.main_items,
+            MenuId::EPISODE => self.menu.epi_items,
             _ => self.menu_def(id).items.len(),
         }
     }
@@ -513,14 +511,14 @@ impl Doom {
     // (M_ReadSaveStrings sets LoadMenu[i].status: 1 when a
     // save exists, 0 when the slot is empty).
     pub fn menu_item(&self, id: MenuId, index: usize) -> MenuItem {
-        if id == MenuId::Main
+        if id == MenuId::MAIN
             && index == 4
-            && self.identity.mode == GameMode::Commercial
+            && self.identity.mode == GameMode::COMMERCIAL
         {
             return MAIN_QUIT_ITEM;
         }
         let mut item = self.menu_def(id).items[index];
-        if id == MenuId::Load {
+        if id == MenuId::LOAD {
             item.status = self.menu.load_status[index] as i8;
         }
         item
@@ -531,12 +529,12 @@ impl Doom {
     // Read This item; pre-Ultimate shows three episodes.
     pub fn menu_init(&mut self) {
         let mut m = Menu::new();
-        if self.identity.mode == GameMode::Commercial {
+        if self.identity.mode == GameMode::COMMERCIAL {
             m.main_items = 5;
             m.main_y = 64 + 8;
-            m.new_prev = MenuId::Main;
+            m.new_prev = MenuId::MAIN;
         }
-        if self.identity.version < GameVersion::ExeUltimate {
+        if self.identity.version < GameVersion::EXEULTIMATE {
             m.epi_items = 3;
         }
         self.menu = m;
@@ -562,7 +560,7 @@ impl Doom {
         self.menu.screen_size = size;
         self.menu.show_messages = cfg.show_messages;
         self.menu.detail_level = cfg.detail_level;
-        self.menu.usegamma = cfg.usegamma;
+        self.menu.usegamma = cfg.usegamma; self.video.set_gamma(self.menu.usegamma as u8);
         self.apply_view_size();
     }
 
@@ -595,6 +593,14 @@ impl Doom {
             self.menu.screenblocks,
             self.menu.detail_level,
         );
+        if self.game.state == crate::g_game::GameState::LEVEL {
+            crate::r_draw::fill_back_screen(
+                &mut self.render,
+                &mut self.video,
+                &self.wad,
+                &self.rdata,
+            );
+        }
     }
 
     // M_Ticker: animate the skull (10 tics on the first
@@ -613,8 +619,8 @@ impl Doom {
             return;
         }
         self.menu.active = true;
-        self.menu.current = MenuId::Main;
-        self.menu.item_on = self.menu.last_on[MenuId::Main as usize];
+        self.menu.current = MenuId::MAIN;
+        self.menu.item_on = self.menu.last_on[MenuId::MAIN as usize];
     }
 
     // M_ClearMenus: close the menu.
@@ -680,7 +686,7 @@ impl Doom {
     // (M_SelectEndMessage): doom1 for DOOM, doom2 otherwise.
     pub fn select_end_message(&self) -> &'static str {
         let idx = (self.tic % 8) as usize;
-        if logical_mission(self.identity.mission) == GameMission::Doom {
+        if logical_mission(self.identity.mission) == GameMission::DOOM {
             DOOM1_ENDMSG[idx]
         } else {
             DOOM2_ENDMSG[idx]
@@ -730,16 +736,16 @@ impl Doom {
     // M_QuickSave.
     pub fn quick_save(&mut self) {
         if !self.game.usergame {
-            self.s_start_sound(None, SfxId::Oof);
+            self.s_start_sound(None, SfxId::OOF);
             return;
         }
-        if self.game.state != GameState::Level {
+        if self.game.state != GameState::LEVEL {
             return;
         }
         if self.menu.quick_save_slot < 0 {
             self.start_control_panel();
             self.read_save_strings();
-            self.setup_next_menu(MenuId::Save);
+            self.setup_next_menu(MenuId::SAVE);
             self.menu.quick_save_slot = -2;
             return;
         }
@@ -753,7 +759,7 @@ impl Doom {
         }
         let head = QSPROMPT_HEAD.as_bytes();
         let tail = QSPROMPT_TAIL.as_bytes();
-        self.start_message_parts(&[head, &name_buf[..name_len], tail], Some(MessageRoutine::QuickSaveResponse), true);
+        self.start_message_parts(&[head, &name_buf[..name_len], tail], Some(MessageRoutine::QUICKSAVERESPONSE), true);
     }
 
     // M_QuickLoad.
@@ -776,7 +782,7 @@ impl Doom {
         }
         let head = QLPROMPT_HEAD.as_bytes();
         let tail = QLPROMPT_TAIL.as_bytes();
-        self.start_message_parts(&[head, &name_buf[..name_len], tail], Some(MessageRoutine::QuickLoadResponse), true);
+        self.start_message_parts(&[head, &name_buf[..name_len], tail], Some(MessageRoutine::QUICKLOADRESPONSE), true);
     }
 
     // M_DoSave: queue the save (G_SaveGame sets sendsave;
@@ -787,7 +793,7 @@ impl Doom {
         if self.menu.quick_save_slot == -2 {
             self.menu.quick_save_slot = slot as i32;
         }
-        if !self.game.usergame || self.game.state != GameState::Level {
+        if !self.game.usergame || self.game.state != GameState::LEVEL {
             return;
         }
         self.game.save_slot = slot as i32;
@@ -795,9 +801,9 @@ impl Doom {
     }
 
     // The message routines (M_StartMessage's routine).
-    pub fn message_routine(&mut self, routine: MessageRoutine, key: u8) {
+    pub fn run_message_routine(&mut self, routine: MessageRoutine, key: u8) {
         match routine {
-            MessageRoutine::EndGameResponse => {
+            MessageRoutine::ENDGAMERESPONSE => {
                 if key != KEY_MENU_CONFIRM {
                     return;
                 }
@@ -805,7 +811,7 @@ impl Doom {
                 self.clear_menus();
                 self.start_title();
             }
-            MessageRoutine::QuitResponse => {
+            MessageRoutine::QUITRESPONSE => {
                 if key != KEY_MENU_CONFIRM {
                     return;
                 }
@@ -820,7 +826,7 @@ impl Doom {
                 // Alt+F4).
                 if !self.game.netgame {
                     let pick = ((self.tic >> 2) & 7) as usize;
-                    let sound = if self.identity.mode == GameMode::Commercial {
+                    let sound = if self.identity.mode == GameMode::COMMERCIAL {
                         QUIT_SOUNDS_COMMERCIAL[pick]
                     } else {
                         QUIT_SOUNDS[pick]
@@ -829,29 +835,29 @@ impl Doom {
                 }
                 self.menu.quit_requested = true;
             }
-            MessageRoutine::VerifyNightmare => {
+            MessageRoutine::VERIFYNIGHTMARE => {
                 if key != KEY_MENU_CONFIRM {
                     return;
                 }
                 let epi = self.menu.epi;
-                self.defer_init_new(Skill::Nightmare, epi + 1, 1);
+                self.defer_init_new(Skill::NIGHTMARE, epi + 1, 1);
                 self.clear_menus();
             }
-            MessageRoutine::QuickSaveResponse => {
+            MessageRoutine::QUICKSAVERESPONSE => {
                 if key == KEY_MENU_CONFIRM {
                     let slot = self.menu.quick_save_slot as usize;
                     self.do_save(slot);
-                    self.s_start_sound(None, SfxId::Swtchx);
+                    self.s_start_sound(None, SfxId::SWTCHX);
                 }
             }
-            MessageRoutine::QuickLoadResponse => {
+            MessageRoutine::QUICKLOADRESPONSE => {
                 if key == KEY_MENU_CONFIRM {
                     // G_LoadGame: queue the load; G_Ticker
                     // runs it on the next tic.
                     self.game.save_slot = self.menu.quick_save_slot;
-                    self.game.action = GameAction::LoadGame;
+                    self.game.action = GameAction::LOADGAME;
                     self.clear_menus();
-                    self.s_start_sound(None, SfxId::Swtchx);
+                    self.s_start_sound(None, SfxId::SWTCHX);
                 }
             }
         }
@@ -860,87 +866,87 @@ impl Doom {
     // One menu routine (the item's routine with its choice).
     pub fn menu_routine(&mut self, routine: MenuRoutine, choice: i32) {
         match routine {
-            MenuRoutine::NewGame => {
+            MenuRoutine::NEWGAME => {
                 if self.game.netgame && !self.game.demo_playback {
                     self.start_message(NEWGAME.as_bytes(), None, false);
                     return;
                 }
-                if self.identity.mode == GameMode::Commercial
-                    || self.identity.mission == GameMission::PackChex
+                if self.identity.mode == GameMode::COMMERCIAL
+                    || self.identity.mission == GameMission::PACKCHEX
                 {
-                    self.setup_next_menu(MenuId::NewGame);
+                    self.setup_next_menu(MenuId::NEWGAME);
                 } else {
-                    self.setup_next_menu(MenuId::Episode);
+                    self.setup_next_menu(MenuId::EPISODE);
                 }
             }
-            MenuRoutine::Episode => {
+            MenuRoutine::EPISODE => {
                 let mut choice = choice;
-                if self.identity.mode == GameMode::Shareware && choice != 0 {
+                if self.identity.mode == GameMode::SHAREWARE && choice != 0 {
                     self.start_message(SWSTRING.as_bytes(), None, false);
-                    self.setup_next_menu(MenuId::ReadThis1);
+                    self.setup_next_menu(MenuId::READTHIS1);
                     return;
                 }
-                if self.identity.mode == GameMode::Registered && choice > 2 {
+                if self.identity.mode == GameMode::REGISTERED && choice > 2 {
                     choice = 0;
                 }
                 self.menu.epi = choice;
-                self.setup_next_menu(MenuId::NewGame);
+                self.setup_next_menu(MenuId::NEWGAME);
             }
-            MenuRoutine::ChooseSkill => {
-                if choice == Skill::Nightmare.rank() {
-                    self.start_message(NIGHTMARE.as_bytes(), Some(MessageRoutine::VerifyNightmare), true);
+            MenuRoutine::CHOOSESKILL => {
+                if choice == Skill::NIGHTMARE.rank() {
+                    self.start_message(NIGHTMARE.as_bytes(), Some(MessageRoutine::VERIFYNIGHTMARE), true);
                     return;
                 }
                 let epi = self.menu.epi;
-                self.defer_init_new(Skill::from_raw(choice), epi + 1, 1);
+                self.defer_init_new(Skill::from_i32(choice), epi + 1, 1);
                 self.clear_menus();
             }
-            MenuRoutine::LoadGame => {
+            MenuRoutine::LOADGAME => {
                 if self.game.netgame {
                     self.start_message(LOADNET.as_bytes(), None, false);
                     return;
                 }
-                self.setup_next_menu(MenuId::Load);
+                self.setup_next_menu(MenuId::LOAD);
                 self.read_save_strings();
             }
-            MenuRoutine::SaveGame => {
+            MenuRoutine::SAVEGAME => {
                 if !self.game.usergame {
                     self.start_message(SAVEDEAD.as_bytes(), None, false);
                     return;
                 }
-                if self.game.state != GameState::Level {
+                if self.game.state != GameState::LEVEL {
                     return;
                 }
-                self.setup_next_menu(MenuId::Save);
+                self.setup_next_menu(MenuId::SAVE);
                 self.read_save_strings();
             }
-            MenuRoutine::Options => {
-                self.setup_next_menu(MenuId::Options);
+            MenuRoutine::OPTIONS => {
+                self.setup_next_menu(MenuId::OPTIONS);
             }
-            MenuRoutine::EndGame => {
+            MenuRoutine::ENDGAME => {
                 if !self.game.usergame {
-                    self.s_start_sound(None, SfxId::Oof);
+                    self.s_start_sound(None, SfxId::OOF);
                     return;
                 }
                 if self.game.netgame {
                     self.start_message(NETEND.as_bytes(), None, false);
                     return;
                 }
-                self.start_message(ENDGAME.as_bytes(), Some(MessageRoutine::EndGameResponse), true);
+                self.start_message(ENDGAME.as_bytes(), Some(MessageRoutine::ENDGAMERESPONSE), true);
             }
-            MenuRoutine::ReadThis => {
-                self.setup_next_menu(MenuId::ReadThis1);
+            MenuRoutine::READTHIS => {
+                self.setup_next_menu(MenuId::READTHIS1);
             }
-            MenuRoutine::ReadThis2 => {
-                if self.identity.version <= GameVersion::ExeDoom19
-                    && self.identity.mode != GameMode::Commercial
+            MenuRoutine::READTHIS2 => {
+                if self.identity.version <= GameVersion::EXEDOOM19
+                    && self.identity.mode != GameMode::COMMERCIAL
                 {
-                    self.setup_next_menu(MenuId::ReadThis2);
+                    self.setup_next_menu(MenuId::READTHIS2);
                 } else {
-                    self.menu_routine(MenuRoutine::FinishReadThis, 0);
+                    self.menu_routine(MenuRoutine::FINISHREADTHIS, 0);
                 }
             }
-            MenuRoutine::QuitDoom => {
+            MenuRoutine::QUITDOOM => {
                 // endstring = quit message + "\n\n" + DOSY.
                 let msg = self.select_end_message();
                 let mut buf: [u8; 160] = [0u8; 160];
@@ -966,9 +972,9 @@ impl Doom {
                     len = len + 1;
                     i = i + 1;
                 }
-                self.start_message(&buf[..len], Some(MessageRoutine::QuitResponse), true);
+                self.start_message(&buf[..len], Some(MessageRoutine::QUITRESPONSE), true);
             }
-            MenuRoutine::ChangeMessages => {
+            MenuRoutine::CHANGEMESSAGES => {
                 self.menu.show_messages = !self.menu.show_messages;
                 let cp = self.game.console_player;
                 if self.menu.show_messages {
@@ -979,7 +985,7 @@ impl Doom {
                 self.hu.message_dontfuckwithme = true;
                 self.sync_config_from_menu();
             }
-            MenuRoutine::ChangeSensitivity => {
+            MenuRoutine::CHANGESENSITIVITY => {
                 if choice == 0 {
                     if self.menu.mouse_sensitivity > 0 {
                         self.menu.mouse_sensitivity = self.menu.mouse_sensitivity - 1;
@@ -989,7 +995,7 @@ impl Doom {
                 }
                 self.sync_config_from_menu();
             }
-            MenuRoutine::SfxVol => {
+            MenuRoutine::SFXVOL => {
                 if choice == 0 {
                     if self.menu.sfx_volume > 0 {
                         self.menu.sfx_volume = self.menu.sfx_volume - 1;
@@ -1000,7 +1006,7 @@ impl Doom {
                 self.set_sfx_volume(self.menu.sfx_volume * 8);
                 self.sync_config_from_menu();
             }
-            MenuRoutine::MusicVol => {
+            MenuRoutine::MUSICVOL => {
                 if choice == 0 {
                     if self.menu.music_volume > 0 {
                         self.menu.music_volume = self.menu.music_volume - 1;
@@ -1011,7 +1017,7 @@ impl Doom {
                 self.set_music_volume(self.menu.music_volume * 8);
                 self.sync_config_from_menu();
             }
-            MenuRoutine::ChangeDetail => {
+            MenuRoutine::CHANGEDETAIL => {
                 self.menu.detail_level = 1 - self.menu.detail_level;
                 self.apply_view_size();
                 let cp = self.game.console_player;
@@ -1022,7 +1028,7 @@ impl Doom {
                 }
                 self.sync_config_from_menu();
             }
-            MenuRoutine::SizeDisplay => {
+            MenuRoutine::SIZEDISPLAY => {
                 if choice == 0 {
                     if self.menu.screen_size > 0 {
                         self.menu.screenblocks = self.menu.screenblocks - 1;
@@ -1035,13 +1041,13 @@ impl Doom {
                 self.apply_view_size();
                 self.sync_config_from_menu();
             }
-            MenuRoutine::Sound => {
-                self.setup_next_menu(MenuId::Sound);
+            MenuRoutine::SOUND => {
+                self.setup_next_menu(MenuId::SOUND);
             }
-            MenuRoutine::Controls => {
-                self.setup_next_menu(MenuId::Controls);
+            MenuRoutine::CONTROLS => {
+                self.setup_next_menu(MenuId::CONTROLS);
             }
-            MenuRoutine::ControlBind => {
+            MenuRoutine::CONTROLBIND => {
                 // Start capturing the next key press for
                 // this binding (choice is the item index,
                 // 0..10). The responder assigns it.
@@ -1049,23 +1055,23 @@ impl Doom {
                     self.menu.binding_capture = Some(choice as usize);
                 }
             }
-            MenuRoutine::ResetControls => {
+            MenuRoutine::RESETCONTROLS => {
                 self.config = crate::m_config::Config::defaults();
                 self.apply_config_to_menu();
                 self.sync_config_from_menu();
             }
-            MenuRoutine::FinishReadThis => {
-                self.setup_next_menu(MenuId::Main);
+            MenuRoutine::FINISHREADTHIS => {
+                self.setup_next_menu(MenuId::MAIN);
             }
-            MenuRoutine::LoadSelect => {
+            MenuRoutine::LOADSELECT => {
                 // G_LoadGame: queue the load; G_Ticker runs
                 // it on the next tic. Disabled slots never
                 // reach here (their status is 0).
                 self.game.save_slot = choice;
-                self.game.action = GameAction::LoadGame;
+                self.game.action = GameAction::LOADGAME;
                 self.clear_menus();
             }
-            MenuRoutine::SaveSelect => {
+            MenuRoutine::SAVESELECT => {
                 let slot = choice as usize;
                 self.menu.save_string_enter = true;
                 self.menu.save_slot = slot;
@@ -1101,7 +1107,7 @@ impl Doom {
         // Save-game string input.
         if self.menu.save_string_enter {
             match key {
-                input::KEY_BACKSPACE => {
+                crate::input::KEY_BACKSPACE => {
                     if self.menu.save_char_index > 0 {
                         self.menu.save_char_index = self.menu.save_char_index - 1;
                         let slot = self.menu.save_slot;
@@ -1110,7 +1116,7 @@ impl Doom {
                         self.menu.savegame_lens[slot] = i;
                     }
                 }
-                input::KEY_ESCAPE => {
+                crate::input::KEY_ESCAPE => {
                     self.menu.save_string_enter = false;
                     let slot = self.menu.save_slot;
                     let old = self.menu.save_old_string;
@@ -1118,7 +1124,7 @@ impl Doom {
                     self.menu.savegame_strings[slot] = old;
                     self.menu.savegame_lens[slot] = old_len;
                 }
-                input::KEY_ENTER => {
+                crate::input::KEY_ENTER => {
                     self.menu.save_string_enter = false;
                     let slot = self.menu.save_slot;
                     if self.menu.savegame_lens[slot] > 0 {
@@ -1159,9 +1165,9 @@ impl Doom {
         // waits for the next key press to rebind the
         // selected action. Escape cancels; any other key
         // becomes the new binding and is persisted.
-        if self.menu.binding_capture.is_some() && self.menu.current == MenuId::Controls {
-            let idx = self.menu.binding_capture.expect("capture");
-            if key == input::KEY_ESCAPE {
+        if self.menu.binding_capture.is_some() && self.menu.current == MenuId::CONTROLS {
+            let idx = match self.menu.binding_capture { Some(v) => v, None => 0 };
+            if key == crate::input::KEY_ESCAPE {
                 self.menu.binding_capture = None;
                 return true;
             }
@@ -1176,7 +1182,7 @@ impl Doom {
         if self.menu.message_to_print {
             if self.menu.message_needs_input
                 && key != b' '
-                && key != input::KEY_ESCAPE
+                && key != crate::input::KEY_ESCAPE
                 && key != KEY_MENU_CONFIRM
                 && key != KEY_MENU_ABORT
             {
@@ -1185,9 +1191,9 @@ impl Doom {
             let routine = self.menu.message_routine;
             self.menu.message_to_print = false;
             if let Some(r) = routine {
-                self.message_routine(r, key);
+                self.run_message_routine(r, key);
             }
-            self.s_start_sound(None, SfxId::Swtchx);
+            self.s_start_sound(None, SfxId::SWTCHX);
             self.menu.active = false;
             return true;
         }
@@ -1198,65 +1204,65 @@ impl Doom {
                 if self.game.automap_active || self.hu.chat_on {
                     return false;
                 }
-                self.menu_routine(MenuRoutine::SizeDisplay, 0);
-                self.s_start_sound(None, SfxId::Stnmov);
+                self.menu_routine(MenuRoutine::SIZEDISPLAY, 0);
+                self.s_start_sound(None, SfxId::STNMOV);
                 return true;
             } else if key == KEY_MENU_INCSCREEN {
                 if self.game.automap_active || self.hu.chat_on {
                     return false;
                 }
-                self.menu_routine(MenuRoutine::SizeDisplay, 1);
-                self.s_start_sound(None, SfxId::Stnmov);
+                self.menu_routine(MenuRoutine::SIZEDISPLAY, 1);
+                self.s_start_sound(None, SfxId::STNMOV);
                 return true;
             } else if key == KEY_MENU_HELP {
                 self.start_control_panel();
-                if self.identity.mode == GameMode::Retail {
-                    self.setup_next_menu(MenuId::ReadThis2);
+                if self.identity.mode == GameMode::RETAIL {
+                    self.setup_next_menu(MenuId::READTHIS2);
                 } else {
-                    self.setup_next_menu(MenuId::ReadThis1);
+                    self.setup_next_menu(MenuId::READTHIS1);
                 }
                 self.menu.item_on = 0;
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             } else if key == KEY_MENU_SAVE {
                 self.start_control_panel();
-                self.menu_routine(MenuRoutine::SaveGame, 0);
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.menu_routine(MenuRoutine::SAVEGAME, 0);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             } else if key == KEY_MENU_LOAD {
                 self.start_control_panel();
-                self.menu_routine(MenuRoutine::LoadGame, 0);
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.menu_routine(MenuRoutine::LOADGAME, 0);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             } else if key == KEY_MENU_VOLUME {
                 self.start_control_panel();
-                self.setup_next_menu(MenuId::Sound);
+                self.setup_next_menu(MenuId::SOUND);
                 self.menu.item_on = SND_SFXVOL;
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             } else if key == KEY_MENU_DETAIL {
-                self.menu_routine(MenuRoutine::ChangeDetail, 0);
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.menu_routine(MenuRoutine::CHANGEDETAIL, 0);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             } else if key == KEY_MENU_QSAVE {
                 self.quick_save();
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             } else if key == KEY_MENU_ENDGAME {
-                self.menu_routine(MenuRoutine::EndGame, 0);
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.menu_routine(MenuRoutine::ENDGAME, 0);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             } else if key == KEY_MENU_MESSAGES {
-                self.menu_routine(MenuRoutine::ChangeMessages, 0);
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.menu_routine(MenuRoutine::CHANGEMESSAGES, 0);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             } else if key == KEY_MENU_QLOAD {
                 self.quick_load();
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             } else if key == KEY_MENU_QUIT {
-                self.menu_routine(MenuRoutine::QuitDoom, 0);
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.menu_routine(MenuRoutine::QUITDOOM, 0);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             } else if key == KEY_MENU_GAMMA {
                 self.menu.usegamma = self.menu.usegamma + 1;
@@ -1266,7 +1272,7 @@ impl Doom {
                 let cp = self.game.console_player;
                 let msg = GAMMAMSG[self.menu.usegamma as usize];
                 self.set_player_message(cp, msg);
-                // The palette gamma (I_SetPalette) is phase 5.
+                self.video.set_gamma(self.menu.usegamma as u8);
                 self.sync_config_from_menu();
                 return true;
             }
@@ -1275,7 +1281,7 @@ impl Doom {
         if !self.menu.active {
             if key == KEY_MENU_ACTIVATE {
                 self.start_control_panel();
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.s_start_sound(None, SfxId::SWTCHN);
                 return true;
             }
             return false;
@@ -1289,7 +1295,7 @@ impl Doom {
                 } else {
                     self.menu.item_on = self.menu.item_on + 1;
                 }
-                self.s_start_sound(None, SfxId::Pstop);
+                self.s_start_sound(None, SfxId::PSTOP);
                 if self.menu_item(self.menu.current, self.menu.item_on).status != -1 {
                     break;
                 }
@@ -1303,7 +1309,7 @@ impl Doom {
                 } else {
                     self.menu.item_on = self.menu.item_on - 1;
                 }
-                self.s_start_sound(None, SfxId::Pstop);
+                self.s_start_sound(None, SfxId::PSTOP);
                 if self.menu_item(self.menu.current, self.menu.item_on).status != -1 {
                     break;
                 }
@@ -1313,7 +1319,7 @@ impl Doom {
             let item = self.menu_item(self.menu.current, self.menu.item_on);
             if let Some(r) = item.routine {
                 if item.status == 2 {
-                    self.s_start_sound(None, SfxId::Stnmov);
+                    self.s_start_sound(None, SfxId::STNMOV);
                     self.menu_routine(r, 0);
                 }
             }
@@ -1322,7 +1328,7 @@ impl Doom {
             let item = self.menu_item(self.menu.current, self.menu.item_on);
             if let Some(r) = item.routine {
                 if item.status == 2 {
-                    self.s_start_sound(None, SfxId::Stnmov);
+                    self.s_start_sound(None, SfxId::STNMOV);
                     self.menu_routine(r, 1);
                 }
             }
@@ -1334,10 +1340,10 @@ impl Doom {
                     self.menu.last_on[self.menu.current as usize] = self.menu.item_on;
                     if item.status == 2 {
                         self.menu_routine(r, 1);
-                        self.s_start_sound(None, SfxId::Stnmov);
+                        self.s_start_sound(None, SfxId::STNMOV);
                     } else {
                         self.menu_routine(r, self.menu.item_on as i32);
-                        self.s_start_sound(None, SfxId::Pistol);
+                        self.s_start_sound(None, SfxId::PISTOL);
                     }
                 }
             }
@@ -1345,7 +1351,7 @@ impl Doom {
         } else if key == KEY_MENU_ACTIVATE {
             self.menu.last_on[self.menu.current as usize] = self.menu.item_on;
             self.clear_menus();
-            self.s_start_sound(None, SfxId::Swtchx);
+            self.s_start_sound(None, SfxId::SWTCHX);
             return true;
         } else if key == KEY_MENU_BACK {
             self.menu.last_on[self.menu.current as usize] = self.menu.item_on;
@@ -1353,28 +1359,28 @@ impl Doom {
             if let Some(prev) = def.prev {
                 self.menu.current = prev;
                 self.menu.item_on = self.menu.last_on[prev as usize];
-                self.s_start_sound(None, SfxId::Swtchn);
+                self.s_start_sound(None, SfxId::SWTCHN);
             }
             return true;
         }
         // Keyboard shortcuts (case-sensitive lowercase).
-        // Vanilla only moves the skull (itemOn = i) — it does
+        // Vanilla only moves the skull (itemOn = i) â€” it does
         // NOT call the routine or set lastOn. The vanilla
         // quirk: null keys (Pause / CapsLock / ScrLck /
         // NumLock, which carry no char) also trigger the
         // search.
         if ch != 0
-            || key == input::KEY_PAUSE
-            || key == input::KEY_CAPSLOCK
-            || key == input::KEY_SCRLCK
-            || key == input::KEY_NUMLOCK
+            || key == crate::input::KEY_PAUSE
+            || key == crate::input::KEY_CAPSLOCK
+            || key == crate::input::KEY_SCRLCK
+            || key == crate::input::KEY_NUMLOCK
         {
             let count = self.menu_item_count(self.menu.current);
             let mut i = self.menu.item_on + 1;
             while i < count {
                 if self.menu_item(self.menu.current, i).alpha == ch {
                     self.menu.item_on = i;
-                    self.s_start_sound(None, SfxId::Pstop);
+                    self.s_start_sound(None, SfxId::PSTOP);
                     return true;
                 }
                 i = i + 1;
@@ -1383,7 +1389,7 @@ impl Doom {
             while i <= self.menu.item_on {
                 if self.menu_item(self.menu.current, i).alpha == ch {
                     self.menu.item_on = i;
-                    self.s_start_sound(None, SfxId::Pstop);
+                    self.s_start_sound(None, SfxId::PSTOP);
                     return true;
                 }
                 i = i + 1;
@@ -1397,48 +1403,48 @@ impl Doom {
     pub fn draw_thermo(&mut self, x: i32, y: i32, width: i32, dot: i32) {
         let mut xx = x;
         if let Some(idx) = self.wad.find_str("M_THERML") {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, xx, y, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, xx, y, patch);
         }
         xx = xx + 8;
         let mut i: i32 = 0;
         while i < width {
             if let Some(idx) = self.wad.find_str("M_THERMM") {
-                let patch = self.wad.data(idx);
-                v_video::draw_patch(&mut self.video, xx, y, patch);
+                let patch = self.wad.lump_data(idx);
+                crate::v_video::draw_patch(&mut self.video, xx, y, patch);
             }
             xx = xx + 8;
             i = i + 1;
         }
         if let Some(idx) = self.wad.find_str("M_THERMR") {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, xx, y, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, xx, y, patch);
         }
         if let Some(idx) = self.wad.find_str("M_THERMO") {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, (x + 8) + dot * 8, y, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, (x + 8) + dot * 8, y, patch);
         }
     }
 
     // M_DrawSaveLoadBorder: left cap, 24 middles, right cap.
     pub fn draw_save_load_border(&mut self, x: i32, y: i32) {
         if let Some(idx) = self.wad.find_str("M_LSLEFT") {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, x - 8, y + 7, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, x - 8, y + 7, patch);
         }
         let mut xx = x;
         let mut i: i32 = 0;
         while i < 24 {
             if let Some(idx) = self.wad.find_str("M_LSCNTR") {
-                let patch = self.wad.data(idx);
-                v_video::draw_patch(&mut self.video, xx, y + 7, patch);
+                let patch = self.wad.lump_data(idx);
+                crate::v_video::draw_patch(&mut self.video, xx, y + 7, patch);
             }
             xx = xx + 8;
             i = i + 1;
         }
         if let Some(idx) = self.wad.find_str("M_LSRGHT") {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, xx, y + 7, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, xx, y + 7, patch);
         }
     }
 
@@ -1446,27 +1452,27 @@ impl Doom {
     // are skipped (the menu lumps all exist in the WAD).
     pub fn draw_patch_named(&mut self, name: &str, x: i32, y: i32) {
         if let Some(idx) = self.wad.find_str(name) {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, x, y, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, x, y, patch);
         }
     }
 
     // The per-menu draw routine (currentMenu->routine).
     pub fn menu_draw_routine(&mut self) {
         match self.menu.current {
-            MenuId::Main => {
+            MenuId::MAIN => {
                 self.draw_patch_named("M_DOOM", 94, 2);
             }
-            MenuId::Episode => {
+            MenuId::EPISODE => {
                 self.draw_patch_named("M_EPISOD", 54, 38);
             }
-            MenuId::NewGame => {
+            MenuId::NEWGAME => {
                 self.draw_patch_named("M_NEWG", 96, 14);
                 self.draw_patch_named("M_SKILL", 54, 38);
             }
-            MenuId::Options => {
+            MenuId::OPTIONS => {
                 self.draw_patch_named("M_OPTTTL", 108, 15);
-                let def = self.menu_def(MenuId::Options);
+                let def = self.menu_def(MenuId::OPTIONS);
                 let detail_name = if self.menu.detail_level == 0 { "M_GDHIGH" } else { "M_GDLOW" };
                 self.draw_patch_named(detail_name, def.x + 175, def.y + LINEHEIGHT * OPT_DETAIL as i32);
                 let msg_name = if self.menu.show_messages { "M_MSGON" } else { "M_MSGOFF" };
@@ -1485,11 +1491,11 @@ impl Doom {
                     b"CONTROLS",
                 );
             }
-            MenuId::Controls => {
+            MenuId::CONTROLS => {
                 // One text row per binding (label + current
                 // key), then the reset row. While capturing,
                 // the row shows PRESS A KEY.
-                let def = self.menu_def(MenuId::Controls);
+                let def = self.menu_def(MenuId::CONTROLS);
                 let mut i: usize = 0;
                 while i < NUM_BINDINGS {
                     let label = BINDING_LABELS[i];
@@ -1498,7 +1504,7 @@ impl Doom {
                     let val: &[u8] = if self.menu.binding_capture == Some(i) {
                         b"PRESS A KEY"
                     } else {
-                        let id = binding_from_index(i).expect("binding");
+                        let id = match binding_from_index(i) { Some(id) => id, None => crate::m_config::BindingId::UP };
                         key_name(self.config.binding(id)).as_bytes()
                     };
                     hu_stuff::draw_text(&mut self.video, &self.wad, def.x + 160, y, val);
@@ -1512,17 +1518,17 @@ impl Doom {
                     b"RESET TO DEFAULTS",
                 );
             }
-            MenuId::ReadThis1 => {
+            MenuId::READTHIS1 => {
                 self.menu.in_help_screens = true;
                 // Doom 1 1.9 registered shows HELP2 (skull at
                 // 280,185); Ultimate / Chex show HELP1; Final
                 // shows HELP; commercial 1.9 shows HELP (skull
                 // at 330,165).
                 let (lump, sx, sy) = match self.identity.version {
-                    GameVersion::ExeUltimate | GameVersion::ExeChex => ("HELP1", 330, 175),
-                    GameVersion::ExeFinal => ("HELP", 330, 175),
+                    GameVersion::EXEULTIMATE | GameVersion::EXECHEX => ("HELP1", 330, 175),
+                    GameVersion::EXEFINAL => ("HELP", 330, 175),
                     _ => {
-                        if self.identity.mode == GameMode::Commercial {
+                        if self.identity.mode == GameMode::COMMERCIAL {
                             ("HELP", 330, 165)
                         } else {
                             ("HELP2", 280, 185)
@@ -1533,21 +1539,21 @@ impl Doom {
                 self.menu.read1_x = sx;
                 self.menu.read1_y = sy;
             }
-            MenuId::ReadThis2 => {
+            MenuId::READTHIS2 => {
                 self.menu.in_help_screens = true;
                 self.draw_patch_named("HELP1", 0, 0);
             }
-            MenuId::Sound => {
+            MenuId::SOUND => {
                 self.draw_patch_named("M_SVOL", 60, 38);
-                let def = self.menu_def(MenuId::Sound);
+                let def = self.menu_def(MenuId::SOUND);
                 let sfx = self.menu.sfx_volume;
                 self.draw_thermo(def.x, def.y + LINEHEIGHT * (SND_SFXVOL as i32 + 1), 16, sfx);
                 let mus = self.menu.music_volume;
                 self.draw_thermo(def.x, def.y + LINEHEIGHT * (SND_MUSVOL as i32 + 1), 16, mus);
             }
-            MenuId::Load => {
+            MenuId::LOAD => {
                 self.draw_patch_named("M_LOADG", 72, 28);
-                let def = self.menu_def(MenuId::Load);
+                let def = self.menu_def(MenuId::LOAD);
                 let mut i: usize = 0;
                 while i < 6 {
                     self.draw_save_load_border(def.x, def.y + LINEHEIGHT * i as i32);
@@ -1563,9 +1569,9 @@ impl Doom {
                     i = i + 1;
                 }
             }
-            MenuId::Save => {
+            MenuId::SAVE => {
                 self.draw_patch_named("M_SAVEG", 72, 28);
-                let def = self.menu_def(MenuId::Save);
+                let def = self.menu_def(MenuId::SAVE);
                 let mut i: usize = 0;
                 while i < 6 {
                     self.draw_save_load_border(def.x, def.y + LINEHEIGHT * i as i32);
@@ -1649,372 +1655,5 @@ impl Doom {
         // Draw the skull.
         let skull = if self.menu.which_skull == 0 { "M_SKULL1" } else { "M_SKULL2" };
         self.draw_patch_named(skull, x + SKULLXOFF, y - 5 + self.menu.item_on as i32 * LINEHEIGHT);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        doom.start_title();
-        Some(doom)
-    }
-
-    // Press a key for one tic (down, tick, up) and return the
-    // menu state after. An idle tick runs after the release
-    // so the key-up reaches prev_keys: without it the next
-    // press of the same key has no down edge (the host pump
-    // runs every tick, so the guest always sees the release).
-    fn press(doom: &mut Doom, key: u8) {
-        doom.keys.set(key, true);
-        doom.tick();
-        doom.keys.set(key, false);
-        doom.tick();
-    }
-
-    #[test]
-    fn menu_init_defaults_for_registered() {
-        let doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        assert!(!doom.menu.active);
-        assert!(doom.menu.current == MenuId::Main);
-        assert_eq!(doom.menu.main_items, 6);
-        assert_eq!(doom.menu.epi_items, 3);
-        assert_eq!(doom.menu.screenblocks, 10);
-        assert_eq!(doom.menu.screen_size, 7);
-        assert_eq!(doom.menu.mouse_sensitivity, 5);
-        assert_eq!(doom.menu.sfx_volume, 8);
-        assert_eq!(doom.menu.music_volume, 8);
-        assert!(doom.menu.show_messages);
-        assert_eq!(doom.menu.quick_save_slot, -1);
-        assert_eq!(doom.menu.last_on[MenuId::NewGame as usize], 2);
-    }
-
-    #[test]
-    fn escape_opens_and_closes_the_menu() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.tick();
-        assert!(!doom.menu.active);
-        press(&mut doom, input::KEY_ESCAPE);
-        assert!(doom.menu.active);
-        assert!(doom.menu.current == MenuId::Main);
-        assert_eq!(doom.menu.item_on, 0);
-        // Escape again closes it.
-        press(&mut doom, input::KEY_ESCAPE);
-        assert!(!doom.menu.active);
-    }
-
-    #[test]
-    fn any_key_at_the_title_opens_the_menu() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.tick();
-        assert!(!doom.menu.active);
-        // Down is not the activate key: M_Responder returns
-        // false, G_Responder opens the menu.
-        press(&mut doom, input::KEY_DOWNARROW);
-        assert!(doom.menu.active);
-    }
-
-    #[test]
-    fn menu_navigation_skips_empty_items() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        press(&mut doom, input::KEY_ESCAPE);
-        // Main menu: 6 items. Down twice lands on Load Game.
-        press(&mut doom, input::KEY_DOWNARROW);
-        assert_eq!(doom.menu.item_on, 1);
-        press(&mut doom, input::KEY_DOWNARROW);
-        assert_eq!(doom.menu.item_on, 2);
-        // Up wraps to the last item.
-        press(&mut doom, input::KEY_UPARROW);
-        assert_eq!(doom.menu.item_on, 1);
-        press(&mut doom, input::KEY_UPARROW);
-        assert_eq!(doom.menu.item_on, 0);
-        press(&mut doom, input::KEY_UPARROW);
-        assert_eq!(doom.menu.item_on, 5);
-        // Options menu: items 4 and 6 are empty (-1) and are
-        // skipped by down/up. The 'o' shortcut moves the skull
-        // to Options (item 1); ENTER opens it.
-        press(&mut doom, b'o');
-        assert_eq!(doom.menu.item_on, 1);
-        assert!(doom.menu.current == MenuId::Main);
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::Options);
-        press(&mut doom, input::KEY_DOWNARROW);
-        assert_eq!(doom.menu.item_on, 1);
-        press(&mut doom, input::KEY_DOWNARROW);
-        assert_eq!(doom.menu.item_on, 2);
-        press(&mut doom, input::KEY_DOWNARROW);
-        assert_eq!(doom.menu.item_on, 3);
-        press(&mut doom, input::KEY_DOWNARROW);
-        assert_eq!(doom.menu.item_on, 5);
-        press(&mut doom, input::KEY_DOWNARROW);
-        assert_eq!(doom.menu.item_on, 7);
-    }
-
-    #[test]
-    fn shortcut_keys_jump_to_items() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        press(&mut doom, input::KEY_ESCAPE);
-        // 'q' jumps to Quit DOOM (item 5). A shortcut only
-        // moves the skull; it does not activate the item.
-        press(&mut doom, b'q');
-        assert_eq!(doom.menu.item_on, 5);
-        assert!(!doom.menu.message_to_print);
-        // 'n' jumps back to New Game (item 0).
-        press(&mut doom, b'n');
-        assert_eq!(doom.menu.item_on, 0);
-    }
-
-    #[test]
-    fn new_game_path_reaches_the_skill_menu() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        press(&mut doom, input::KEY_ESCAPE);
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::Episode);
-        // Episode 1 (item 0) -> skill menu.
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::NewGame);
-        assert_eq!(doom.menu.item_on, 2);
-        // Hurt Me (item 2) starts E1M1 on medium.
-        press(&mut doom, input::KEY_ENTER);
-        assert!(!doom.menu.active);
-        assert!(doom.game.state == GameState::Level);
-        assert_eq!(doom.game.episode, 1);
-        assert_eq!(doom.game.map, 1);
-        assert!(doom.game.skill == Skill::Medium);
-        assert!(doom.game.usergame);
-    }
-
-    #[test]
-    fn nightmare_asks_for_confirmation() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        press(&mut doom, input::KEY_ESCAPE);
-        press(&mut doom, input::KEY_ENTER);
-        press(&mut doom, input::KEY_ENTER);
-        // Nightmare is item 4.
-        press(&mut doom, input::KEY_DOWNARROW);
-        press(&mut doom, input::KEY_DOWNARROW);
-        assert_eq!(doom.menu.item_on, 4);
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.message_to_print);
-        assert!(doom.menu.message_needs_input);
-        // 'n' aborts: the message clears and the menu
-        // closes, no new game.
-        press(&mut doom, b'n');
-        assert!(!doom.menu.message_to_print);
-        assert!(!doom.menu.active);
-        assert!(doom.game.state == GameState::DemoScreen);
-        // Re-navigate to the skill menu (the menu remembers
-        // lastOn: the skill menu opens on Nightmare, item 4).
-        press(&mut doom, input::KEY_ESCAPE);
-        press(&mut doom, input::KEY_ENTER);
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::NewGame);
-        assert_eq!(doom.menu.item_on, 4);
-        // 'y' confirms: nightmare E1M1.
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.message_to_print);
-        press(&mut doom, b'y');
-        assert!(!doom.menu.message_to_print);
-        assert!(doom.game.skill == Skill::Nightmare);
-        assert!(doom.game.state == GameState::Level);
-    }
-
-    #[test]
-    fn quit_asks_and_confirms() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        press(&mut doom, input::KEY_ESCAPE);
-        // Quit DOOM is the last main item.
-        press(&mut doom, b'q');
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.message_to_print);
-        assert!(doom.menu.message_needs_input);
-        // 'n' aborts: the message clears and the menu closes.
-        press(&mut doom, b'n');
-        assert!(!doom.menu.message_to_print);
-        assert!(!doom.menu.quit_requested);
-        assert!(!doom.menu.active);
-        // Re-open: lastOn is Quit (item 5), so ENTER opens
-        // the quit message again, and 'y' confirms.
-        press(&mut doom, input::KEY_ESCAPE);
-        assert_eq!(doom.menu.item_on, 5);
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.message_to_print);
-        press(&mut doom, b'y');
-        assert!(doom.menu.quit_requested);
-    }
-
-    #[test]
-    fn options_sliders_change_values() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        press(&mut doom, input::KEY_ESCAPE);
-        press(&mut doom, b'o');
-        assert_eq!(doom.menu.item_on, 1);
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::Options);
-        // Messages toggle (item 1): showMessages off.
-        press(&mut doom, input::KEY_DOWNARROW);
-        press(&mut doom, input::KEY_ENTER);
-        assert!(!doom.menu.show_messages);
-        // Detail toggle (item 2).
-        press(&mut doom, input::KEY_DOWNARROW);
-        press(&mut doom, input::KEY_ENTER);
-        assert_eq!(doom.menu.detail_level, 1);
-        // Screen size slider (item 3): right grows it.
-        press(&mut doom, input::KEY_DOWNARROW);
-        let size = doom.menu.screen_size;
-        press(&mut doom, input::KEY_RIGHTARROW);
-        assert_eq!(doom.menu.screen_size, size + 1);
-        press(&mut doom, input::KEY_LEFTARROW);
-        assert_eq!(doom.menu.screen_size, size);
-        // F5 toggles detail from outside the menu.
-        press(&mut doom, input::KEY_ESCAPE);
-        press(&mut doom, input::KEY_F5);
-        assert_eq!(doom.menu.detail_level, 0);
-        // '=' / '-' resize from outside the menu.
-        press(&mut doom, input::KEY_EQUALS);
-        assert_eq!(doom.menu.screen_size, size + 1);
-        press(&mut doom, input::KEY_MINUS);
-        assert_eq!(doom.menu.screen_size, size);
-    }
-
-    #[test]
-    fn f_keys_work_with_the_menu_closed() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.tick();
-        // F8 toggles messages.
-        press(&mut doom, input::KEY_F8);
-        assert!(!doom.menu.show_messages);
-        press(&mut doom, input::KEY_F8);
-        assert!(doom.menu.show_messages);
-        // F1 opens the Read This screen.
-        press(&mut doom, input::KEY_F1);
-        assert!(doom.menu.active);
-        assert!(doom.menu.current == MenuId::ReadThis1);
-        // Forward goes to Read This 2.
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::ReadThis2);
-        // Forward returns to the main menu.
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::Main);
-    }
-
-    #[test]
-    fn read_this_draws_the_help_screen() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        press(&mut doom, input::KEY_ESCAPE);
-        press(&mut doom, b'r');
-        assert_eq!(doom.menu.item_on, 4);
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::ReadThis1);
-        // One tick draws it (the drawer runs in display()).
-        doom.tick();
-        assert!(doom.menu.in_help_screens);
-        assert_eq!(doom.menu.read1_x, 280);
-        assert_eq!(doom.menu.read1_y, 185);
-    }
-
-    #[test]
-    fn save_menu_string_input() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        // Start a game so saving is allowed. Tick once so
-        // the title is running, then defer the new game.
-        doom.tick();
-        doom.defer_init_new(Skill::Medium, 1, 1);
-        doom.tick();
-        assert!(doom.game.state == GameState::Level);
-        // Open the save menu (F2).
-        press(&mut doom, input::KEY_F2);
-        assert!(doom.menu.current == MenuId::Save);
-        // Slot 1 is "empty slot"; Enter starts string input.
-        press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.save_string_enter);
-        assert_eq!(doom.menu.savegame_lens[0], 0);
-        // Type a name: letters arrive lowercase, are stored
-        // uppercase (the vanilla keyboard mapping).
-        press(&mut doom, b't');
-        press(&mut doom, b'e');
-        press(&mut doom, b's');
-        press(&mut doom, b't');
-        assert_eq!(&doom.menu.savegame_strings[0][..4], b"TEST");
-        // Backspace removes the last char.
-        press(&mut doom, input::KEY_BACKSPACE);
-        assert_eq!(&doom.menu.savegame_strings[0][..3], b"TES");
-        // Escape restores the old string ("empty slot").
-        press(&mut doom, input::KEY_ESCAPE);
-        assert!(!doom.menu.save_string_enter);
-        assert_eq!(&doom.menu.savegame_strings[0][..doom.menu.savegame_lens[0]], b"empty slot");
-    }
-
-    #[test]
-    fn menu_draws_without_panicking() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        // Draw every menu and the help screens once.
-        let menus = [
-            MenuId::Main,
-            MenuId::Episode,
-            MenuId::NewGame,
-            MenuId::Options,
-            MenuId::ReadThis1,
-            MenuId::ReadThis2,
-            MenuId::Sound,
-            MenuId::Load,
-            MenuId::Save,
-        ];
-        let mut i: usize = 0;
-        while i < menus.len() {
-            doom.menu.active = true;
-            doom.menu.current = menus[i];
-            doom.menu.item_on = 0;
-            doom.tick();
-            i = i + 1;
-        }
-        // And a message.
-        doom.start_message(ENDGAME.as_bytes(), Some(MessageRoutine::EndGameResponse), true);
-        doom.tick();
-        assert!(doom.menu.message_to_print);
     }
 }

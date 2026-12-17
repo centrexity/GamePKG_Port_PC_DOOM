@@ -1,4 +1,4 @@
-// wi_stuff.c — the level-end intermission screens.
+// wi_stuff.c â€” the level-end intermission screens.
 //
 // Single-player states: StatCount (kills/items/secrets
 // counted up by 2 per tic, then time/par by 3, with a
@@ -10,7 +10,7 @@
 // (the guest never runs a netgame) and are not built.
 //
 // The animated background (WIA{epsd}{anim}{frame} patches
-// on the WIMAP{epsd} map) runs on bcnt with M_Random —
+// on the WIMAP{epsd} map) runs on bcnt with M_Random â€”
 // the same stream vanilla uses, separate from P_Random,
 // so it cannot desync demos.
 
@@ -18,7 +18,6 @@ use crate::d_iwad::GameMode;
 use crate::doom::Doom;
 use crate::g_game::{GameState, BT_ATTACK, BT_USE, TICRATE};
 use crate::sounds::{MusicId, SfxId};
-use crate::v_video;
 use crate::wad::Wad;
 
 pub const WI_TITLEY: i32 = 2;
@@ -84,9 +83,9 @@ pub const LNODES: [[(i32, i32); 9]; 3] = [
 // the anim belongs to).
 // Manual Clone/Copy/PartialEq (no #[derive] in the guest).
 pub enum AnimKind {
-    Always,
-    Random,
-    Level,
+    ALWAYS,
+    RANDOM,
+    LEVEL,
 }
 
 impl Clone for AnimKind {
@@ -123,37 +122,37 @@ impl Clone for AnimDef {
 impl Copy for AnimDef {}
 
 pub const EPSD0_ANIMS: [AnimDef; 10] = [
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 224, y: 104, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 184, y: 160, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 112, y: 136, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 72, y: 112, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 88, y: 96, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 64, y: 48, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 192, y: 40, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 136, y: 16, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 80, y: 16, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 64, y: 24, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 224, y: 104, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 184, y: 160, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 112, y: 136, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 72, y: 112, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 88, y: 96, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 64, y: 48, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 192, y: 40, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 136, y: 16, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 80, y: 16, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 64, y: 24, data1: 0 },
 ];
 
 pub const EPSD1_ANIMS: [AnimDef; 9] = [
-    AnimDef { kind: AnimKind::Level, period: 11, nanims: 1, x: 128, y: 136, data1: 1 },
-    AnimDef { kind: AnimKind::Level, period: 11, nanims: 1, x: 128, y: 136, data1: 2 },
-    AnimDef { kind: AnimKind::Level, period: 11, nanims: 1, x: 128, y: 136, data1: 3 },
-    AnimDef { kind: AnimKind::Level, period: 11, nanims: 1, x: 128, y: 136, data1: 4 },
-    AnimDef { kind: AnimKind::Level, period: 11, nanims: 1, x: 128, y: 136, data1: 5 },
-    AnimDef { kind: AnimKind::Level, period: 11, nanims: 1, x: 128, y: 136, data1: 6 },
-    AnimDef { kind: AnimKind::Level, period: 11, nanims: 1, x: 128, y: 136, data1: 7 },
-    AnimDef { kind: AnimKind::Level, period: 11, nanims: 3, x: 192, y: 144, data1: 8 },
-    AnimDef { kind: AnimKind::Level, period: 11, nanims: 1, x: 128, y: 136, data1: 8 },
+    AnimDef { kind: AnimKind::LEVEL, period: 11, nanims: 1, x: 128, y: 136, data1: 1 },
+    AnimDef { kind: AnimKind::LEVEL, period: 11, nanims: 1, x: 128, y: 136, data1: 2 },
+    AnimDef { kind: AnimKind::LEVEL, period: 11, nanims: 1, x: 128, y: 136, data1: 3 },
+    AnimDef { kind: AnimKind::LEVEL, period: 11, nanims: 1, x: 128, y: 136, data1: 4 },
+    AnimDef { kind: AnimKind::LEVEL, period: 11, nanims: 1, x: 128, y: 136, data1: 5 },
+    AnimDef { kind: AnimKind::LEVEL, period: 11, nanims: 1, x: 128, y: 136, data1: 6 },
+    AnimDef { kind: AnimKind::LEVEL, period: 11, nanims: 1, x: 128, y: 136, data1: 7 },
+    AnimDef { kind: AnimKind::LEVEL, period: 11, nanims: 3, x: 192, y: 144, data1: 8 },
+    AnimDef { kind: AnimKind::LEVEL, period: 11, nanims: 1, x: 128, y: 136, data1: 8 },
 ];
 
 pub const EPSD2_ANIMS: [AnimDef; 6] = [
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 104, y: 168, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 40, y: 136, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 160, y: 96, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 104, y: 80, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 11, nanims: 3, x: 120, y: 32, data1: 0 },
-    AnimDef { kind: AnimKind::Always, period: 8, nanims: 3, x: 40, y: 0, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 104, y: 168, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 40, y: 136, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 160, y: 96, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 104, y: 80, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 11, nanims: 3, x: 120, y: 32, data1: 0 },
+    AnimDef { kind: AnimKind::ALWAYS, period: 8, nanims: 3, x: 40, y: 0, data1: 0 },
 ];
 
 // wbstartstruct_t (d_player.h): what G_DoCompleted hands
@@ -220,9 +219,9 @@ impl WbStart {
 // Manual Clone/Copy/PartialEq/Debug (no #[derive] in
 // the guest).
 pub enum WiState {
-    StatCount,
-    ShowNextLoc,
-    NoState,
+    STATCOUNT,
+    SHOWNEXTLOC,
+    NOSTATE,
 }
 
 impl Clone for WiState {
@@ -240,17 +239,6 @@ impl PartialEq for WiState {
 }
 
 impl Eq for WiState {}
-
-impl std::fmt::Debug for WiState {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let name = match self {
-            WiState::StatCount => "StatCount",
-            WiState::ShowNextLoc => "ShowNextLoc",
-            WiState::NoState => "NoState",
-        };
-        f.write_str(name)
-    }
-}
 
 pub struct Anim {
     pub def: AnimDef,
@@ -309,7 +297,7 @@ impl Intermission {
     pub fn new() -> Intermission {
         Intermission {
             wbs: WbStart::new(),
-            state: WiState::StatCount,
+            state: WiState::STATCOUNT,
             acceleratestage: 0,
             cnt: 0,
             bcnt: 0,
@@ -379,7 +367,7 @@ fn wi_draw_num(
         return 0;
     }
     let fontwidth: i32 = match num[0] {
-        Some(idx) => match v_video::patch_width(wad.data(idx)) {
+        Some(idx) => match crate::v_video::patch_width(wad.lump_data(idx)) {
             Some(w) => w as i32,
             None => 0,
         },
@@ -390,7 +378,7 @@ fn wi_draw_num(
         x = x - fontwidth;
         let d = (n % 10) as usize;
         if let Some(idx) = num[d] {
-            v_video::draw_patch(video, x, y, wad.data(idx));
+            crate::v_video::draw_patch(video, x, y, wad.lump_data(idx));
         }
         n = n / 10;
         digits = digits - 1;
@@ -398,7 +386,7 @@ fn wi_draw_num(
     if neg {
         x = x - 8;
         if let Some(idx) = wiminus {
-            v_video::draw_patch(video, x, y, wad.data(idx));
+            crate::v_video::draw_patch(video, x, y, wad.lump_data(idx));
         }
     }
     x
@@ -419,7 +407,7 @@ fn wi_draw_percent(
         return;
     }
     if let Some(idx) = percent {
-        v_video::draw_patch(video, x, y, wad.data(idx));
+        crate::v_video::draw_patch(video, x, y, wad.lump_data(idx));
     }
     wi_draw_num(video, wad, num, wiminus, x, y, p, -1);
 }
@@ -447,7 +435,7 @@ fn wi_draw_time(
             let n = (t / div) % 60;
             x = wi_draw_num(video, wad, num, wiminus, x, y, n, 2);
             let colon_w: i32 = match colon {
-                Some(idx) => match v_video::patch_width(wad.data(idx)) {
+                Some(idx) => match crate::v_video::patch_width(wad.lump_data(idx)) {
                     Some(w) => w as i32,
                     None => 0,
                 },
@@ -457,7 +445,7 @@ fn wi_draw_time(
             div = div * 60;
             if div == 60 || t / div != 0 {
                 if let Some(idx) = colon {
-                    v_video::draw_patch(video, x, y, wad.data(idx));
+                    crate::v_video::draw_patch(video, x, y, wad.lump_data(idx));
                 }
             }
             if t / div == 0 {
@@ -467,11 +455,11 @@ fn wi_draw_time(
     } else {
         // "sucks"
         if let Some(idx) = sucks {
-            let w: i32 = match v_video::patch_width(wad.data(idx)) {
+            let w: i32 = match crate::v_video::patch_width(wad.lump_data(idx)) {
                 Some(w) => w as i32,
                 None => 0,
             };
-            v_video::draw_patch(video, x - w, y, wad.data(idx));
+            crate::v_video::draw_patch(video, x - w, y, wad.lump_data(idx));
         }
     }
 }
@@ -490,7 +478,7 @@ impl Doom {
         wbs.didsecret = self.game.players[cp].didsecret;
         wbs.epsd = self.game.episode - 1;
         wbs.last = self.game.map - 1;
-        let commercial = self.identity.mode == crate::d_iwad::GameMode::Commercial;
+        let commercial = self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL;
         if commercial {
             if self.game.secretexit {
                 match self.game.map {
@@ -561,7 +549,7 @@ impl Doom {
         if self.wi.wbs.maxsecret == 0 {
             self.wi.wbs.maxsecret = 1;
         }
-        if self.identity.mode != crate::d_iwad::GameMode::Retail && self.wi.wbs.epsd > 2 {
+        if self.identity.mode != crate::d_iwad::GameMode::RETAIL && self.wi.wbs.epsd > 2 {
             self.wi.wbs.epsd = self.wi.wbs.epsd - 3;
         }
         self.wi.acceleratestage = 0;
@@ -570,8 +558,8 @@ impl Doom {
         self.wi.me = self.wi.wbs.pnum;
         // WI_loadData: background, level names, patches.
         let epsd = self.wi.wbs.epsd;
-        let commercial = self.identity.mode == crate::d_iwad::GameMode::Commercial;
-        let retail_e4 = self.identity.mode == crate::d_iwad::GameMode::Retail && epsd == 3;
+        let commercial = self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL;
+        let retail_e4 = self.identity.mode == crate::d_iwad::GameMode::RETAIL && epsd == 3;
         let bg_name: [u8; 8] = if commercial || retail_e4 {
             let mut n = [0u8; 8];
             n[0] = b'I';
@@ -650,7 +638,7 @@ impl Doom {
                         // shares episode 2 anim 4's patches.
                         anim.patches[f] = self.wi.anims[4].patches[f];
                     } else {
-                        // WIA{epsd}{j:02}{i:02} — 8 chars:
+                        // WIA{epsd}{j:02}{i:02} â€” 8 chars:
                         // W I A epsd 0 j 0 i.
                         let mut name = [0u8; 8];
                         name[0] = b'W';
@@ -670,7 +658,7 @@ impl Doom {
             }
         }
         // WI_initStats (single player).
-        self.wi.state = WiState::StatCount;
+        self.wi.state = WiState::STATCOUNT;
         self.wi.acceleratestage = 0;
         self.wi.sp_state = 1;
         self.wi.cnt_kills = -1;
@@ -680,7 +668,7 @@ impl Doom {
         self.wi.cnt_par = -1;
         self.wi.cnt_pause = TICRATE;
         self.wi_init_animated_back();
-        self.game.state = GameState::Intermission;
+        self.game.state = GameState::INTERMISSION;
         // viewactive = false in vanilla; the guest's
         // display() draws the intermission instead.
         self.game.automap_active = false;
@@ -702,7 +690,7 @@ impl Doom {
     // ALWAYS/RANDOM anims get their first tic from
     // M_Random, exactly as vanilla.
     fn wi_init_animated_back(&mut self) {
-        let commercial = self.identity.mode == crate::d_iwad::GameMode::Commercial;
+        let commercial = self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL;
         if commercial || self.wi.wbs.epsd > 2 {
             return;
         }
@@ -712,14 +700,14 @@ impl Doom {
             let a = &mut self.wi.anims[i];
             a.ctr = -1;
             match a.def.kind {
-                AnimKind::Always => {
-                    a.nexttic = bcnt + 1 + (self.random.next() as i32 % a.def.period);
+                AnimKind::ALWAYS => {
+                    a.nexttic = bcnt + 1 + (self.random.next_rnd() as i32 % a.def.period);
                 }
-                AnimKind::Random => {
+                AnimKind::RANDOM => {
                     a.nexttic =
-                        bcnt + 1 + a.def.data1 + (self.random.next() as i32 % a.def.data1);
+                        bcnt + 1 + a.def.data1 + (self.random.next_rnd() as i32 % a.def.data1);
                 }
-                AnimKind::Level => {
+                AnimKind::LEVEL => {
                     a.nexttic = bcnt + 1;
                 }
             }
@@ -729,7 +717,7 @@ impl Doom {
 
     // WI_updateAnimatedBack (wi_stuff.c).
     fn wi_update_animated_back(&mut self) {
-        let commercial = self.identity.mode == crate::d_iwad::GameMode::Commercial;
+        let commercial = self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL;
         if commercial || self.wi.wbs.epsd > 2 {
             return;
         }
@@ -744,14 +732,14 @@ impl Doom {
                 let nanims = self.wi.anims[i].def.nanims;
                 let data1 = self.wi.anims[i].def.data1;
                 match kind {
-                    AnimKind::Always => {
+                    AnimKind::ALWAYS => {
                         self.wi.anims[i].ctr = self.wi.anims[i].ctr + 1;
                         if self.wi.anims[i].ctr >= nanims {
                             self.wi.anims[i].ctr = 0;
                         }
                         self.wi.anims[i].nexttic = bcnt + period;
                     }
-                    AnimKind::Random => {
+                    AnimKind::RANDOM => {
                         self.wi.anims[i].ctr = self.wi.anims[i].ctr + 1;
                         if self.wi.anims[i].ctr == nanims {
                             self.wi.anims[i].ctr = -1;
@@ -759,14 +747,14 @@ impl Doom {
                             // the table (the ANIM macro's
                             // trailing fields are all zero).
                             self.wi.anims[i].nexttic =
-                                bcnt + (self.random.next() as i32 % data1);
+                                bcnt + (self.random.next_rnd() as i32 % data1);
                         } else {
                             self.wi.anims[i].nexttic = bcnt + period;
                         }
                     }
-                    AnimKind::Level => {
+                    AnimKind::LEVEL => {
                         // gawd-awful hack for level anims
-                        if !(state == WiState::StatCount && i == 7) && next == data1 {
+                        if !(state == WiState::STATCOUNT && i == 7) && next == data1 {
                             self.wi.anims[i].ctr = self.wi.anims[i].ctr + 1;
                             if self.wi.anims[i].ctr == nanims {
                                 self.wi.anims[i].ctr = self.wi.anims[i].ctr - 1;
@@ -828,42 +816,42 @@ impl Doom {
             self.wi.cnt_secret = secret_pct;
             self.wi.cnt_time = time_s;
             self.wi.cnt_par = par_s;
-            self.s_start_sound(None, SfxId::Barexp);
+            self.s_start_sound(None, SfxId::BAREXP);
             self.wi.sp_state = 10;
         }
         if self.wi.sp_state == 2 {
             self.wi.cnt_kills = self.wi.cnt_kills + 2;
             if self.wi.bcnt & 3 == 0 {
-                self.s_start_sound(None, SfxId::Pistol);
+                self.s_start_sound(None, SfxId::PISTOL);
             }
             if self.wi.cnt_kills >= kills_pct {
                 self.wi.cnt_kills = kills_pct;
-                self.s_start_sound(None, SfxId::Barexp);
+                self.s_start_sound(None, SfxId::BAREXP);
                 self.wi.sp_state = self.wi.sp_state + 1;
             }
         } else if self.wi.sp_state == 4 {
             self.wi.cnt_items = self.wi.cnt_items + 2;
             if self.wi.bcnt & 3 == 0 {
-                self.s_start_sound(None, SfxId::Pistol);
+                self.s_start_sound(None, SfxId::PISTOL);
             }
             if self.wi.cnt_items >= items_pct {
                 self.wi.cnt_items = items_pct;
-                self.s_start_sound(None, SfxId::Barexp);
+                self.s_start_sound(None, SfxId::BAREXP);
                 self.wi.sp_state = self.wi.sp_state + 1;
             }
         } else if self.wi.sp_state == 6 {
             self.wi.cnt_secret = self.wi.cnt_secret + 2;
             if self.wi.bcnt & 3 == 0 {
-                self.s_start_sound(None, SfxId::Pistol);
+                self.s_start_sound(None, SfxId::PISTOL);
             }
             if self.wi.cnt_secret >= secret_pct {
                 self.wi.cnt_secret = secret_pct;
-                self.s_start_sound(None, SfxId::Barexp);
+                self.s_start_sound(None, SfxId::BAREXP);
                 self.wi.sp_state = self.wi.sp_state + 1;
             }
         } else if self.wi.sp_state == 8 {
             if self.wi.bcnt & 3 == 0 {
-                self.s_start_sound(None, SfxId::Pistol);
+                self.s_start_sound(None, SfxId::PISTOL);
             }
             self.wi.cnt_time = self.wi.cnt_time + 3;
             if self.wi.cnt_time >= time_s {
@@ -873,14 +861,14 @@ impl Doom {
             if self.wi.cnt_par >= par_s {
                 self.wi.cnt_par = par_s;
                 if self.wi.cnt_time >= time_s {
-                    self.s_start_sound(None, SfxId::Barexp);
+                    self.s_start_sound(None, SfxId::BAREXP);
                     self.wi.sp_state = self.wi.sp_state + 1;
                 }
             }
         } else if self.wi.sp_state == 10 {
             if self.wi.acceleratestage != 0 {
-                self.s_start_sound(None, SfxId::Sgcock);
-                if self.identity.mode == crate::d_iwad::GameMode::Commercial {
+                self.s_start_sound(None, SfxId::SGCOCK);
+                if self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL {
                     self.wi_init_no_state();
                 } else {
                     self.wi_init_show_next_loc();
@@ -897,14 +885,14 @@ impl Doom {
 
     // WI_initShowNextLoc / WI_initNoState.
     fn wi_init_show_next_loc(&mut self) {
-        self.wi.state = WiState::ShowNextLoc;
+        self.wi.state = WiState::SHOWNEXTLOC;
         self.wi.acceleratestage = 0;
         self.wi.cnt = SHOWNEXTLOCDELAY * TICRATE;
         self.wi_init_animated_back();
     }
 
     fn wi_init_no_state(&mut self) {
-        self.wi.state = WiState::NoState;
+        self.wi.state = WiState::NOSTATE;
         self.wi.acceleratestage = 0;
         self.wi.cnt = 10;
     }
@@ -931,27 +919,27 @@ impl Doom {
     // WI_Ticker (wi_stuff.c): bcnt, accelerate, dispatch.
     // At bcnt == 1 the intermission music starts
     // (mus_inter, or mus_dm2int for commercial games),
-    // looping — the same S_ChangeMusic call as vanilla.
+    // looping â€” the same S_ChangeMusic call as vanilla.
     pub fn wi_ticker(&mut self) {
         self.wi.bcnt = self.wi.bcnt + 1;
         if self.wi.bcnt == 1 {
-            if self.identity.mode == GameMode::Commercial {
-                self.s_change_music(MusicId::Dm2int, true);
+            if self.identity.mode == GameMode::COMMERCIAL {
+                self.s_change_music(MusicId::DM2INT, true);
             } else {
-                self.s_change_music(MusicId::Inter, true);
+                self.s_change_music(MusicId::INTER, true);
             }
         }
         self.wi_check_for_accelerate();
         match self.wi.state {
-            WiState::StatCount => self.wi_update_stats(),
-            WiState::ShowNextLoc => self.wi_update_show_next_loc(),
-            WiState::NoState => self.wi_update_no_state(),
+            WiState::STATCOUNT => self.wi_update_stats(),
+            WiState::SHOWNEXTLOC => self.wi_update_show_next_loc(),
+            WiState::NOSTATE => self.wi_update_no_state(),
         }
     }
 
     // WI_drawLF: "<Levelname> Finished!".
     fn wi_draw_lf(&mut self) {
-        let commercial = self.identity.mode == crate::d_iwad::GameMode::Commercial;
+        let commercial = self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL;
         let last = self.wi.wbs.last;
         if commercial && last >= 32 {
             return;
@@ -961,15 +949,15 @@ impl Doom {
         }
         let y = WI_TITLEY;
         if let Some(idx) = self.wi.lnames[last as usize] {
-            let patch = self.wad.data(idx);
-            let w = v_video::patch_width(patch).unwrap_or(0) as i32;
-            let h = v_video::patch_height(patch).unwrap_or(0) as i32;
-            v_video::draw_patch(&mut self.video, (320 - w) / 2, y, patch);
+            let patch = self.wad.lump_data(idx);
+            let w = crate::v_video::patch_width(patch).unwrap_or(0) as i32;
+            let h = crate::v_video::patch_height(patch).unwrap_or(0) as i32;
+            crate::v_video::draw_patch(&mut self.video, (320 - w) / 2, y, patch);
             let y2 = y + (5 * h) / 4;
             if let Some(fidx) = self.wi.finished {
-                let fpatch = self.wad.data(fidx);
-                let fw = v_video::patch_width(fpatch).unwrap_or(0) as i32;
-                v_video::draw_patch(&mut self.video, (320 - fw) / 2, y2, fpatch);
+                let fpatch = self.wad.lump_data(fidx);
+                let fw = crate::v_video::patch_width(fpatch).unwrap_or(0) as i32;
+                crate::v_video::draw_patch(&mut self.video, (320 - fw) / 2, y2, fpatch);
             }
         }
     }
@@ -982,16 +970,16 @@ impl Doom {
         }
         let y = WI_TITLEY;
         if let Some(idx) = self.wi.entering {
-            let patch = self.wad.data(idx);
-            let w = v_video::patch_width(patch).unwrap_or(0) as i32;
-            v_video::draw_patch(&mut self.video, (320 - w) / 2, y, patch);
+            let patch = self.wad.lump_data(idx);
+            let w = crate::v_video::patch_width(patch).unwrap_or(0) as i32;
+            crate::v_video::draw_patch(&mut self.video, (320 - w) / 2, y, patch);
         }
         if let Some(idx) = self.wi.lnames[next as usize] {
-            let patch = self.wad.data(idx);
-            let w = v_video::patch_width(patch).unwrap_or(0) as i32;
-            let h = v_video::patch_height(patch).unwrap_or(0) as i32;
+            let patch = self.wad.lump_data(idx);
+            let w = crate::v_video::patch_width(patch).unwrap_or(0) as i32;
+            let h = crate::v_video::patch_height(patch).unwrap_or(0) as i32;
             let y2 = y + (5 * h) / 4;
-            v_video::draw_patch(&mut self.video, (320 - w) / 2, y2, patch);
+            crate::v_video::draw_patch(&mut self.video, (320 - w) / 2, y2, patch);
         }
     }
 
@@ -1007,16 +995,16 @@ impl Doom {
         let mut i: usize = 0;
         while i < 2 {
             if let Some(idx) = patches[i] {
-                let patch = self.wad.data(idx);
-                let (lo, to) = v_video::patch_offsets(patch);
-                let w = v_video::patch_width(patch).unwrap_or(0) as i32;
-                let h = v_video::patch_height(patch).unwrap_or(0) as i32;
+                let patch = self.wad.lump_data(idx);
+                let (lo, to) = crate::v_video::patch_offsets(patch);
+                let w = crate::v_video::patch_width(patch).unwrap_or(0) as i32;
+                let h = crate::v_video::patch_height(patch).unwrap_or(0) as i32;
                 let left = nx - lo;
                 let top = ny - to;
                 let right = left + w;
                 let bottom = top + h;
                 if left >= 0 && right < 320 && top >= 0 && bottom < 200 {
-                    v_video::draw_patch(&mut self.video, nx, ny, patch);
+                    crate::v_video::draw_patch(&mut self.video, nx, ny, patch);
                     return;
                 }
             }
@@ -1028,20 +1016,20 @@ impl Doom {
     fn wi_draw_stats(&mut self) {
         let lh: i32 = match self.wi.num[0] {
             Some(idx) => {
-                let h = v_video::patch_height(self.wad.data(idx)).unwrap_or(0) as i32;
+                let h = crate::v_video::patch_height(self.wad.lump_data(idx)).unwrap_or(0) as i32;
                 (3 * h) / 2
             }
             None => 0,
         };
         if let Some(idx) = self.wi.background {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, 0, 0, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
         self.wi_draw_animated_back();
         self.wi_draw_lf();
         if let Some(idx) = self.wi.kills {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY, patch);
         }
         let num = self.wi.num;
         let percent = self.wi.percent;
@@ -1057,8 +1045,8 @@ impl Doom {
             self.wi.cnt_kills,
         );
         if let Some(idx) = self.wi.items {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY + lh, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY + lh, patch);
         }
         wi_draw_percent(
             &mut self.video,
@@ -1071,8 +1059,8 @@ impl Doom {
             self.wi.cnt_items,
         );
         if let Some(idx) = self.wi.sp_secret {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY + 2 * lh, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY + 2 * lh, patch);
         }
         wi_draw_percent(
             &mut self.video,
@@ -1085,8 +1073,8 @@ impl Doom {
             self.wi.cnt_secret,
         );
         if let Some(idx) = self.wi.timepatch {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, SP_TIMEX, SP_TIMEY, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, SP_TIMEX, SP_TIMEY, patch);
         }
         let colon = self.wi.colon;
         let sucks = self.wi.sucks;
@@ -1103,8 +1091,8 @@ impl Doom {
         );
         if self.wi.wbs.epsd < 3 {
             if let Some(idx) = self.wi.par {
-                let patch = self.wad.data(idx);
-                v_video::draw_patch(&mut self.video, 320 / 2 + SP_TIMEX, SP_TIMEY, patch);
+                let patch = self.wad.lump_data(idx);
+                crate::v_video::draw_patch(&mut self.video, 320 / 2 + SP_TIMEX, SP_TIMEY, patch);
             }
             wi_draw_time(
                 &mut self.video,
@@ -1123,7 +1111,7 @@ impl Doom {
     // WI_drawAnimatedBack: draw the anim frames whose ctr
     // is active.
     fn wi_draw_animated_back(&mut self) {
-        let commercial = self.identity.mode == crate::d_iwad::GameMode::Commercial;
+        let commercial = self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL;
         if commercial || self.wi.wbs.epsd > 2 {
             return;
         }
@@ -1133,8 +1121,8 @@ impl Doom {
             if ctr >= 0 {
                 let (x, y) = (self.wi.anims[i].def.x, self.wi.anims[i].def.y);
                 if let Some(idx) = self.wi.anims[i].patches[ctr as usize] {
-                    let patch = self.wad.data(idx);
-                    v_video::draw_patch(&mut self.video, x, y, patch);
+                    let patch = self.wad.lump_data(idx);
+                    crate::v_video::draw_patch(&mut self.video, x, y, patch);
                 }
             }
             i = i + 1;
@@ -1144,11 +1132,11 @@ impl Doom {
     // WI_drawShowNextLoc.
     fn wi_draw_show_next_loc(&mut self) {
         if let Some(idx) = self.wi.background {
-            let patch = self.wad.data(idx);
-            v_video::draw_patch(&mut self.video, 0, 0, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
         self.wi_draw_animated_back();
-        let commercial = self.identity.mode == crate::d_iwad::GameMode::Commercial;
+        let commercial = self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL;
         if !commercial {
             if self.wi.wbs.epsd > 2 {
                 self.wi_draw_el();
@@ -1188,190 +1176,9 @@ impl Doom {
     // WI_Drawer (wi_stuff.c).
     pub fn wi_drawer(&mut self) {
         match self.wi.state {
-            WiState::StatCount => self.wi_draw_stats(),
-            WiState::ShowNextLoc => self.wi_draw_show_next_loc(),
-            WiState::NoState => self.wi_draw_no_state(),
+            WiState::STATCOUNT => self.wi_draw_stats(),
+            WiState::SHOWNEXTLOC => self.wi_draw_show_next_loc(),
+            WiState::NOSTATE => self.wi_draw_no_state(),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::g_game::GameAction;
-    use crate::video::read_test_wad;
-    use crate::video::test_wad_from_bytes;
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        doom.start_title();
-        Some(doom)
-    }
-
-    #[test]
-    fn intermission_counts_reach_final_values() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.do_load_level();
-        // Fake a finished level: 10 kills of 20, 5 items of
-        // 10, 1 secret of 2, 70 seconds played.
-        doom.level.totalkills = 20;
-        doom.level.totalitems = 10;
-        doom.level.totalsecret = 2;
-        doom.level.leveltime = 70 * TICRATE;
-        doom.game.players[0].killcount = 10;
-        doom.game.players[0].itemcount = 5;
-        doom.game.players[0].secretcount = 1;
-        doom.do_completed();
-        assert_eq!(doom.game.state, GameState::Intermission);
-        assert_eq!(doom.wi.state, WiState::StatCount);
-        // E1M1 par is 30s.
-        assert_eq!(doom.wi.wbs.partime, 30 * TICRATE);
-        assert_eq!(doom.wi.wbs.next, 1);
-        // Tick until the counts finish (no accelerate).
-        let mut t = 0;
-        while doom.wi.sp_state != 10 && t < 2000 {
-            doom.wi_ticker();
-            t = t + 1;
-        }
-        assert_eq!(doom.wi.sp_state, 10);
-        assert_eq!(doom.wi.cnt_kills, 50);
-        assert_eq!(doom.wi.cnt_items, 50);
-        assert_eq!(doom.wi.cnt_secret, 50);
-        assert_eq!(doom.wi.cnt_time, 70);
-        assert_eq!(doom.wi.cnt_par, 30);
-    }
-
-    #[test]
-    fn intermission_sounds_and_music() {
-        // Gap 8: the intermission music (mus_inter at
-        // bcnt == 1), the count ticks (sfx_pistol), the
-        // section-end barexps and the final sgcock.
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.do_load_level();
-        doom.level.totalkills = 20;
-        doom.level.totalitems = 10;
-        doom.level.totalsecret = 2;
-        doom.level.leveltime = 70 * TICRATE;
-        doom.game.players[0].killcount = 10;
-        doom.game.players[0].itemcount = 5;
-        doom.game.players[0].secretcount = 1;
-        doom.do_completed();
-        assert_eq!(doom.game.state, GameState::Intermission);
-        // The first intermission tic starts mus_inter.
-        doom.wi_ticker();
-        assert!(doom.sound.music_id == MusicId::Inter);
-        assert!(doom.sound.music_has_song);
-        // Tick until the counts finish (no accelerate).
-        let mut t = 0;
-        while doom.wi.sp_state != 10 && t < 2000 {
-            doom.wi_ticker();
-            t = t + 1;
-        }
-        assert_eq!(doom.wi.sp_state, 10);
-        // Count ticks and section-end barexps played.
-        assert!(doom.sound.started[SfxId::Pistol.as_usize()] > 0);
-        assert!(doom.sound.started[SfxId::Barexp.as_usize()] > 0);
-        // Accelerate out of state 10: sgcock, then the
-        // next-loc screen.
-        doom.wi.acceleratestage = 1;
-        doom.wi_ticker();
-        assert!(doom.sound.started[SfxId::Sgcock.as_usize()] > 0);
-        assert_eq!(doom.wi.state, WiState::ShowNextLoc);
-    }
-
-    #[test]
-    fn intermission_accelerate_jumps_to_final() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.do_load_level();
-        doom.level.totalkills = 20;
-        doom.level.totalitems = 10;
-        doom.level.totalsecret = 2;
-        doom.level.leveltime = 70 * TICRATE;
-        doom.game.players[0].killcount = 10;
-        doom.game.players[0].itemcount = 5;
-        doom.game.players[0].secretcount = 1;
-        doom.do_completed();
-        // Hold attack: the first tic accelerates.
-        doom.game.players[0].cmd.buttons = BT_ATTACK;
-        doom.game.players[0].attackdown = false;
-        doom.wi_ticker();
-        assert_eq!(doom.wi.sp_state, 10);
-        assert_eq!(doom.wi.cnt_kills, 50);
-        assert_eq!(doom.wi.cnt_time, 70);
-    }
-
-    #[test]
-    fn intermission_advances_to_next_level() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.do_load_level();
-        doom.do_completed();
-        // Accelerate through StatCount, then through
-        // ShowNextLoc (accelerate again at sp_state 10)
-        // and NoState (10 tics).
-        doom.game.players[0].cmd.buttons = BT_ATTACK;
-        doom.game.players[0].attackdown = false;
-        doom.wi_ticker();
-        assert_eq!(doom.wi.state, WiState::StatCount);
-        assert_eq!(doom.wi.sp_state, 10);
-        // Second accelerate moves to ShowNextLoc.
-        doom.game.players[0].attackdown = false;
-        doom.wi_ticker();
-        assert_eq!(doom.wi.state, WiState::ShowNextLoc);
-        // Accelerate through ShowNextLoc to NoState.
-        doom.game.players[0].attackdown = false;
-        doom.wi_ticker();
-        assert_eq!(doom.wi.state, WiState::NoState);
-        // 10 tics of NoState -> WorldDone -> E1M2 loads.
-        let mut t = 0;
-        while doom.game.state == GameState::Intermission && t < 50 {
-            doom.game.players[0].cmd.buttons = 0;
-            doom.wi_ticker();
-            // G_Ticker's action loop runs WorldDone.
-            if doom.game.action == GameAction::WorldDone {
-                doom.do_world_done();
-            }
-            t = t + 1;
-        }
-        assert_eq!(doom.game.state, GameState::Level);
-        assert_eq!(doom.game.map, 2);
-    }
-
-    #[test]
-    fn intermission_patches_resolve() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.do_load_level();
-        doom.do_completed();
-        assert!(doom.wi.background.is_some());
-        assert!(doom.wi.lnames.iter().all(|p| p.is_some()));
-        assert!(doom.wi.num.iter().all(|p| p.is_some()));
-        assert!(doom.wi.kills.is_some());
-        assert!(doom.wi.items.is_some());
-        assert!(doom.wi.finished.is_some());
-        assert!(doom.wi.entering.is_some());
-        assert!(doom.wi.timepatch.is_some());
-        assert!(doom.wi.par.is_some());
-        assert!(!doom.wi.anims.is_empty());
     }
 }

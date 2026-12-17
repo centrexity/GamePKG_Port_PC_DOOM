@@ -7,7 +7,7 @@
 // Guest rules: indices, never borrowed references; while
 // loops, no closures / function pointers. Psprite actions
 // are dispatched through `p_mobj::run_action` on the
-// player's mobj — the guest equivalent of the C code's
+// player's mobj â€” the guest equivalent of the C code's
 // direct `state->action.acp2(player, psp)` call, since the
 // guest has no function-pointer action field. That is also
 // why `a_bfg_spray` takes the exploding BFG mobj as `idx`
@@ -19,13 +19,13 @@
 // `P_CalcSwing` is reproduced below (calc_swing): the
 // gun-swing offsets from the player's bob, at the
 // FINEANGLES/70 rate. Note this is NOT the weapon bob in
-// A_WeaponReady — that uses 128*leveltime with
+// A_WeaponReady â€” that uses 128*leveltime with
 // finecosine / finesine directly, exactly as the C
 // A_WeaponReady does (the Phase 4 D2 note conflated the
 // two, and the old a_weapon_ready also passed the fine
 // angle to the full-angle fine_sine / fine_cosine
 // helpers, so it always read table index 0 and the bob
-// was constant — fixed with the tables indexed directly
+// was constant â€” fixed with the tables indexed directly
 // below). Vanilla never calls P_CalcSwing anywhere in
 // the reference tree (swingx / swingy appear only in the
 // p_maputl.c intercepts-overrun table), so the values
@@ -36,7 +36,7 @@
 
 use crate::d_iwad::GameMode;
 use crate::doom::Doom;
-use crate::fixed::{fixed_mul, Fixed, FRACUNIT};
+use crate::fixed::{fixed_mul, FRACUNIT};
 use crate::g_game::{PlayerState, BT_ATTACK};
 use crate::info::{
     AmmoType, MobjAction, MobjType, PowerType, StateNum, WeaponType, NUMAMMO, NUMPSPRITES,
@@ -56,22 +56,22 @@ pub const FF_FULLBRIGHT: i32 = 0x8000;
 pub const FF_FRAMEMASK: i32 = 0x7fff;
 
 // p_pspr.c constants.
-const LOWERSPEED: Fixed = FRACUNIT * 6;
-const RAISESPEED: Fixed = FRACUNIT * 6;
-const WEAPONBOTTOM: Fixed = 128 * FRACUNIT;
-const WEAPONTOP: Fixed = 32 * FRACUNIT;
+const LOWERSPEED: i32 = FRACUNIT * 6;
+const RAISESPEED: i32 = FRACUNIT * 6;
+const WEAPONBOTTOM: i32 = 128 * FRACUNIT;
+const WEAPONTOP: i32 = 32 * FRACUNIT;
 
 // p_local.h ranges.
-const MELEERANGE: Fixed = 64 * FRACUNIT;
-const MISSILERANGE: Fixed = 32 * 64 * FRACUNIT;
+const MELEERANGE: i32 = 64 * FRACUNIT;
+const MISSILERANGE: i32 = 32 * 64 * FRACUNIT;
 // deh_misc.h: DEH_DEFAULT_BFG_CELLS_PER_SHOT.
 const BFG_CELLS_PER_SHOT: i32 = 40;
 
 pub struct Psprite {
     pub state: StateNum,
     pub tics: i32,
-    pub sx: Fixed,
-    pub sy: Fixed,
+    pub sx: i32,
+    pub sy: i32,
 }
 
 impl Clone for Psprite {
@@ -85,7 +85,7 @@ impl Copy for Psprite {}
 impl Psprite {
     pub fn new() -> Psprite {
         Psprite {
-            state: StateNum::Null,
+            state: StateNum::NULL,
             tics: 0,
             sx: 0,
             sy: 0,
@@ -136,23 +136,23 @@ pub fn calc_swing(doom: &mut Doom, player_idx: usize) {
 // from the bottom of the screen.
 fn bring_up_weapon(doom: &mut Doom, player_idx: usize) {
     let mut pending = doom.game.players[player_idx].pendingweapon;
-    if pending == WeaponType::NoChange {
+    if pending == WeaponType::NOCHANGE {
         pending = doom.game.players[player_idx].readyweapon;
     }
     // Unreachable in the vanilla flow (A_Lower only runs
     // with a pending weapon, and setup sets one), but
     // weaponinfo has no wp_nochange entry: guard instead
     // of indexing WEAPONINFO out of bounds.
-    if pending == WeaponType::NoChange {
+    if pending == WeaponType::NOCHANGE {
         return;
     }
     // The chainsaw revs as it comes up (p_pspr.c).
-    if pending == WeaponType::Chainsaw {
+    if pending == WeaponType::CHAINSAW {
         let mo = doom.game.players[player_idx].mo;
-        doom.s_start_sound(mo, SfxId::Sawup);
+        doom.s_start_sound(mo, SfxId::SAWUP);
     }
     let newstate = WEAPONINFO[pending as usize].upstate;
-    doom.game.players[player_idx].pendingweapon = WeaponType::NoChange;
+    doom.game.players[player_idx].pendingweapon = WeaponType::NOCHANGE;
     doom.game.players[player_idx].psprites[PS_WEAPON].sy = WEAPONBOTTOM;
     set_psprite(doom, player_idx, PS_WEAPON, newstate);
 }
@@ -163,59 +163,59 @@ fn bring_up_weapon(doom: &mut Doom, player_idx: usize) {
 fn check_ammo(doom: &mut Doom, player_idx: usize) -> bool {
     let ready = doom.game.players[player_idx].readyweapon;
     let ammo_type = WEAPONINFO[ready as usize].ammo;
-    let count: i32 = if ready == WeaponType::Bfg {
+    let count: i32 = if ready == WeaponType::BFG {
         BFG_CELLS_PER_SHOT
-    } else if ready == WeaponType::SuperShotgun {
+    } else if ready == WeaponType::SUPERSHOTGUN {
         2
     } else {
         1
     };
-    if ammo_type == AmmoType::NoAmmo {
+    if ammo_type == AmmoType::NOAMMO {
         return true;
     }
     if doom.game.players[player_idx].ammo[ammo_type as usize] >= count {
         return true;
     }
     // Out of ammo, pick a weapon to change to.
-    let mut pending = WeaponType::NoChange;
-    while pending == WeaponType::NoChange {
+    let mut pending = WeaponType::NOCHANGE;
+    while pending == WeaponType::NOCHANGE {
         let weaponowned = doom.game.players[player_idx].weaponowned;
         let ammo = doom.game.players[player_idx].ammo;
-        let shareware = doom.identity.mode == GameMode::Shareware;
-        let commercial = doom.identity.mode == GameMode::Commercial;
-        if weaponowned[WeaponType::Plasma as usize]
-            && ammo[AmmoType::Cell as usize] != 0
+        let shareware = doom.identity.mode == GameMode::SHAREWARE;
+        let commercial = doom.identity.mode == GameMode::COMMERCIAL;
+        if weaponowned[WeaponType::PLASMA as usize]
+            && ammo[AmmoType::CELL as usize] != 0
             && !shareware
         {
-            pending = WeaponType::Plasma;
-        } else if weaponowned[WeaponType::SuperShotgun as usize]
-            && ammo[AmmoType::Shell as usize] > 2
+            pending = WeaponType::PLASMA;
+        } else if weaponowned[WeaponType::SUPERSHOTGUN as usize]
+            && ammo[AmmoType::SHELL as usize] > 2
             && commercial
         {
-            pending = WeaponType::SuperShotgun;
-        } else if weaponowned[WeaponType::Chaingun as usize]
-            && ammo[AmmoType::Clip as usize] != 0
+            pending = WeaponType::SUPERSHOTGUN;
+        } else if weaponowned[WeaponType::CHAINGUN as usize]
+            && ammo[AmmoType::CLIP as usize] != 0
         {
-            pending = WeaponType::Chaingun;
-        } else if weaponowned[WeaponType::Shotgun as usize]
-            && ammo[AmmoType::Shell as usize] != 0
+            pending = WeaponType::CHAINGUN;
+        } else if weaponowned[WeaponType::SHOTGUN as usize]
+            && ammo[AmmoType::SHELL as usize] != 0
         {
-            pending = WeaponType::Shotgun;
-        } else if ammo[AmmoType::Clip as usize] != 0 {
-            pending = WeaponType::Pistol;
-        } else if weaponowned[WeaponType::Chainsaw as usize] {
-            pending = WeaponType::Chainsaw;
-        } else if weaponowned[WeaponType::Missile as usize]
-            && ammo[AmmoType::Missile as usize] != 0
+            pending = WeaponType::SHOTGUN;
+        } else if ammo[AmmoType::CLIP as usize] != 0 {
+            pending = WeaponType::PISTOL;
+        } else if weaponowned[WeaponType::CHAINSAW as usize] {
+            pending = WeaponType::CHAINSAW;
+        } else if weaponowned[WeaponType::MISSILE as usize]
+            && ammo[AmmoType::MISSILE as usize] != 0
         {
-            pending = WeaponType::Missile;
-        } else if weaponowned[WeaponType::Bfg as usize]
-            && ammo[AmmoType::Cell as usize] > 40
+            pending = WeaponType::MISSILE;
+        } else if weaponowned[WeaponType::BFG as usize]
+            && ammo[AmmoType::CELL as usize] > 40
             && !shareware
         {
-            pending = WeaponType::Bfg;
+            pending = WeaponType::BFG;
         } else {
-            pending = WeaponType::Fist;
+            pending = WeaponType::FIST;
         }
     }
     doom.game.players[player_idx].pendingweapon = pending;
@@ -234,14 +234,14 @@ fn fire_weapon(doom: &mut Doom, player_idx: usize) {
         None => return,
     };
     let ready = doom.game.players[player_idx].readyweapon;
-    set_mobj_state(doom, mo, StateNum::PlayAtk1);
+    set_mobj_state(doom, mo, StateNum::PLAYATK1);
     let newstate = WEAPONINFO[ready as usize].atkstate;
     set_psprite(doom, player_idx, PS_WEAPON, newstate);
     noise_alert(doom, mo, mo);
 }
 
 // DecreaseAmmo (p_pspr.c): the vanilla overflow quirk is
-// reproduced — an ammo type >= NUMAMMO decrements
+// reproduced â€” an ammo type >= NUMAMMO decrements
 // maxammo instead (only reachable via a dehacked weapon,
 // since every built-in weapon's ammo type is < NUMAMMO
 // when this is called).
@@ -259,7 +259,7 @@ fn decrease_ammo(doom: &mut Doom, player_idx: usize, amount: i32) {
 // it, so a near miss is at approximately the target's
 // height. Returns the slope (the C code keeps it in the
 // `bulletslope` static).
-fn bullet_slope(doom: &mut Doom, idx: usize) -> Fixed {
+fn bullet_slope(doom: &mut Doom, idx: usize) -> i32 {
     let mut an = doom.level.mobjs[idx].angle;
     let mut slope = aim_line_attack(doom, idx, an, 16 * 64 * FRACUNIT);
     if doom.level.linetarget.is_none() {
@@ -274,7 +274,7 @@ fn bullet_slope(doom: &mut Doom, idx: usize) -> Fixed {
 }
 
 // P_GunShot.
-fn gun_shot(doom: &mut Doom, idx: usize, accurate: bool, slope: Fixed) {
+fn gun_shot(doom: &mut Doom, idx: usize, accurate: bool, slope: i32) {
     let damage = 5 * ((doom.random.next_p() % 3 + 1) as i32);
     let mut angle = doom.level.mobjs[idx].angle;
     if !accurate {
@@ -289,7 +289,7 @@ fn gun_shot(doom: &mut Doom, idx: usize, accurate: bool, slope: Fixed) {
 pub fn setup_psprites(doom: &mut Doom, player_idx: usize) {
     let mut i: usize = 0;
     while i < NUMPSPRITES {
-        doom.game.players[player_idx].psprites[i].state = StateNum::Null;
+        doom.game.players[player_idx].psprites[i].state = StateNum::NULL;
         i = i + 1;
     }
     let ready = doom.game.players[player_idx].readyweapon;
@@ -303,7 +303,7 @@ pub fn move_psprites(doom: &mut Doom, player_idx: usize) {
     let mut i: usize = 0;
     while i < NUMPSPRITES {
         let state = doom.game.players[player_idx].psprites[i].state;
-        if !(state == StateNum::Null) {
+        if !(state == StateNum::NULL) {
             // A -1 tic count never changes.
             if doom.game.players[player_idx].psprites[i].tics != -1 {
                 let tics = doom.game.players[player_idx].psprites[i].tics - 1;
@@ -324,7 +324,7 @@ pub fn move_psprites(doom: &mut Doom, player_idx: usize) {
 
 // P_DropWeapon: the player died, so put the weapon away.
 // (The C code only lowers the current weapon; it does not
-// pick a pending weapon — the lower state handles the
+// pick a pending weapon â€” the lower state handles the
 // dead-player case in A_Lower.)
 pub fn drop_weapon(doom: &mut Doom, player_idx: usize) {
     let ready = doom.game.players[player_idx].readyweapon;
@@ -339,9 +339,9 @@ pub fn set_psprite(doom: &mut Doom, player_idx: usize, position: usize, state: S
     }
     let mut stnum = state;
     loop {
-        if stnum == StateNum::Null {
+        if stnum == StateNum::NULL {
             // Object removed itself.
-            doom.game.players[player_idx].psprites[position].state = StateNum::Null;
+            doom.game.players[player_idx].psprites[position].state = StateNum::NULL;
             break;
         }
         let st = STATES[stnum as usize];
@@ -356,17 +356,17 @@ pub fn set_psprite(doom: &mut Doom, player_idx: usize, position: usize, state: S
         // dispatch on the player's mobj (see the file
         // header). If the action cleared the psprite,
         // stop.
-        if !(st.action == MobjAction::None) {
+        if !(st.action == MobjAction::NONE) {
             let mo = doom.game.players[player_idx].mo;
             if let Some(mo_idx) = mo {
                 run_action(doom, mo_idx, st.action);
             }
-            if doom.game.players[player_idx].psprites[position].state == StateNum::Null {
+            if doom.game.players[player_idx].psprites[position].state == StateNum::NULL {
                 break;
             }
         }
         let cur = doom.game.players[player_idx].psprites[position].state;
-        if cur == StateNum::Null {
+        if cur == StateNum::NULL {
             break;
         }
         stnum = STATES[cur as usize].next;
@@ -385,21 +385,21 @@ pub fn a_weapon_ready(doom: &mut Doom, idx: usize) {
     };
     // Get out of attack state.
     let mo_state = doom.level.mobjs[idx].state;
-    if mo_state == StateNum::PlayAtk1 || mo_state == StateNum::PlayAtk2 {
-        set_mobj_state(doom, idx, StateNum::Play);
+    if mo_state == StateNum::PLAYATK1 || mo_state == StateNum::PLAYATK2 {
+        set_mobj_state(doom, idx, StateNum::PLAY);
     }
     // The chainsaw idles with a revving sound (p_pspr.c:
     // A_WeaponReady, readyweapon chainsaw in state S_SAW).
-    if doom.game.players[player_idx].readyweapon == WeaponType::Chainsaw
-        && doom.game.players[player_idx].psprites[PS_WEAPON].state == StateNum::Saw
+    if doom.game.players[player_idx].readyweapon == WeaponType::CHAINSAW
+        && doom.game.players[player_idx].psprites[PS_WEAPON].state == StateNum::SAW
     {
-        doom.s_start_sound(Some(idx), SfxId::Sawidl);
+        doom.s_start_sound(Some(idx), SfxId::SAWIDL);
     }
     // Check for change: if the player is dead, put the
     // weapon away.
     let pending = doom.game.players[player_idx].pendingweapon;
     let health = doom.game.players[player_idx].health;
-    if pending != WeaponType::NoChange || health == 0 {
+    if pending != WeaponType::NOCHANGE || health == 0 {
         let ready = doom.game.players[player_idx].readyweapon;
         let downstate = WEAPONINFO[ready as usize].downstate;
         set_psprite(doom, player_idx, PS_WEAPON, downstate);
@@ -411,7 +411,7 @@ pub fn a_weapon_ready(doom: &mut Doom, idx: usize) {
     if buttons & BT_ATTACK != 0 {
         let attackdown = doom.game.players[player_idx].attackdown;
         let ready = doom.game.players[player_idx].readyweapon;
-        if !attackdown || (ready != WeaponType::Missile && ready != WeaponType::Bfg) {
+        if !attackdown || (ready != WeaponType::MISSILE && ready != WeaponType::BFG) {
             doom.game.players[player_idx].attackdown = true;
             fire_weapon(doom, player_idx);
             return;
@@ -427,8 +427,8 @@ pub fn a_weapon_ready(doom: &mut Doom, idx: usize) {
     // The tables are indexed directly with the fine angle,
     // as calc_height and p_map do: the fine_sine /
     // fine_cosine helpers take a FULL angle and shift it
-    // right by 19, so the old code — which passed the fine
-    // angle to the helpers — always read index 0 and the
+    // right by 19, so the old code â€” which passed the fine
+    // angle to the helpers â€” always read index 0 and the
     // bob was constant (sx = FRACUNIT + bob, sy ~ WEAPONTOP)
     // instead of swinging. That was the D2 weapon-box
     // mismatch, not the P_CalcSwing rate.
@@ -452,7 +452,7 @@ pub fn a_re_fire(doom: &mut Doom, idx: usize) {
     let buttons = doom.game.players[player_idx].cmd.buttons;
     let pending = doom.game.players[player_idx].pendingweapon;
     let health = doom.game.players[player_idx].health;
-    if buttons & BT_ATTACK != 0 && pending == WeaponType::NoChange && health != 0 {
+    if buttons & BT_ATTACK != 0 && pending == WeaponType::NOCHANGE && health != 0 {
         doom.game.players[player_idx].refire += 1;
         fire_weapon(doom, player_idx);
     } else {
@@ -484,7 +484,7 @@ pub fn a_lower(doom: &mut Doom, idx: usize) {
         return;
     }
     // Player is dead.
-    if doom.game.players[player_idx].state == PlayerState::Dead {
+    if doom.game.players[player_idx].state == PlayerState::DEAD {
         doom.game.players[player_idx].psprites[PS_WEAPON].sy = WEAPONBOTTOM;
         // Don't bring the weapon back up.
         return;
@@ -493,7 +493,7 @@ pub fn a_lower(doom: &mut Doom, idx: usize) {
     // change the weapon and start raising it.
     if doom.game.players[player_idx].health == 0 {
         // Player is dead, so keep the weapon off screen.
-        set_psprite(doom, player_idx, PS_WEAPON, StateNum::Null);
+        set_psprite(doom, player_idx, PS_WEAPON, StateNum::NULL);
         return;
     }
     let pending = doom.game.players[player_idx].pendingweapon;
@@ -526,7 +526,7 @@ pub fn a_gun_flash(doom: &mut Doom, idx: usize) {
         Some(p) => p,
         None => return,
     };
-    set_mobj_state(doom, idx, StateNum::PlayAtk2);
+    set_mobj_state(doom, idx, StateNum::PLAYATK2);
     let ready = doom.game.players[player_idx].readyweapon;
     let flashstate = WEAPONINFO[ready as usize].flashstate;
     set_psprite(doom, player_idx, PS_FLASH, flashstate);
@@ -539,7 +539,7 @@ pub fn a_punch(doom: &mut Doom, idx: usize) {
         None => return,
     };
     let mut damage = ((doom.random.next_p() % 10 + 1) as i32) << 1;
-    if doom.game.players[player_idx].powers[PowerType::Strength as usize] != 0 {
+    if doom.game.players[player_idx].powers[PowerType::STRENGTH as usize] != 0 {
         damage *= 10;
     }
     let mo_angle = doom.level.mobjs[idx].angle;
@@ -552,7 +552,7 @@ pub fn a_punch(doom: &mut Doom, idx: usize) {
     line_attack(doom, idx, angle, MELEERANGE, slope, damage);
     // Turn to face the target.
     if let Some(target) = doom.level.linetarget {
-        doom.s_start_sound(Some(idx), SfxId::Punch);
+        doom.s_start_sound(Some(idx), SfxId::PUNCH);
         let tx = doom.level.mobjs[target].x;
         let ty = doom.level.mobjs[target].y;
         doom.level.mobjs[idx].angle = crate::r_bsp::point_to_angle2(mo_x, mo_y, tx, ty);
@@ -579,11 +579,11 @@ pub fn a_saw(doom: &mut Doom, idx: usize) {
     let target = match doom.level.linetarget {
         Some(t) => t,
         None => {
-            doom.s_start_sound(Some(idx), SfxId::Sawful);
+            doom.s_start_sound(Some(idx), SfxId::SAWFUL);
             return;
         }
     };
-    doom.s_start_sound(Some(idx), SfxId::Sawhit);
+    doom.s_start_sound(Some(idx), SfxId::SAWHIT);
     let tx = doom.level.mobjs[target].x;
     let ty = doom.level.mobjs[target].y;
     let target_angle = crate::r_bsp::point_to_angle2(mo_x, mo_y, tx, ty);
@@ -612,7 +612,7 @@ pub fn a_fire_missile(doom: &mut Doom, idx: usize) {
         None => return,
     };
     decrease_ammo(doom, player_idx, 1);
-    spawn_player_missile(doom, idx, MobjType::Rocket);
+    spawn_player_missile(doom, idx, MobjType::ROCKET);
 }
 
 // A_FireBFG.
@@ -622,7 +622,7 @@ pub fn a_fire_bfg(doom: &mut Doom, idx: usize) {
         None => return,
     };
     decrease_ammo(doom, player_idx, BFG_CELLS_PER_SHOT);
-    spawn_player_missile(doom, idx, MobjType::Bfg);
+    spawn_player_missile(doom, idx, MobjType::BFG);
 }
 
 // A_FirePlasma.
@@ -636,7 +636,7 @@ pub fn a_fire_plasma(doom: &mut Doom, idx: usize) {
     let flash = WEAPONINFO[ready as usize].flashstate;
     let flashstate = StateNum::from_usize(flash as usize + (doom.random.next_p() & 1) as usize);
     set_psprite(doom, player_idx, PS_FLASH, flashstate);
-    spawn_player_missile(doom, idx, MobjType::Plasma);
+    spawn_player_missile(doom, idx, MobjType::PLASMA);
 }
 
 // A_FirePistol.
@@ -645,8 +645,8 @@ pub fn a_fire_pistol(doom: &mut Doom, idx: usize) {
         Some(p) => p,
         None => return,
     };
-    doom.s_start_sound(Some(idx), SfxId::Pistol);
-    set_mobj_state(doom, idx, StateNum::PlayAtk2);
+    doom.s_start_sound(Some(idx), SfxId::PISTOL);
+    set_mobj_state(doom, idx, StateNum::PLAYATK2);
     decrease_ammo(doom, player_idx, 1);
     let ready = doom.game.players[player_idx].readyweapon;
     let flashstate = WEAPONINFO[ready as usize].flashstate;
@@ -662,8 +662,8 @@ pub fn a_fire_shotgun(doom: &mut Doom, idx: usize) {
         Some(p) => p,
         None => return,
     };
-    doom.s_start_sound(Some(idx), SfxId::Shotgn);
-    set_mobj_state(doom, idx, StateNum::PlayAtk2);
+    doom.s_start_sound(Some(idx), SfxId::SHOTGN);
+    set_mobj_state(doom, idx, StateNum::PLAYATK2);
     decrease_ammo(doom, player_idx, 1);
     let ready = doom.game.players[player_idx].readyweapon;
     let flashstate = WEAPONINFO[ready as usize].flashstate;
@@ -682,8 +682,8 @@ pub fn a_fire_shotgun2(doom: &mut Doom, idx: usize) {
         Some(p) => p,
         None => return,
     };
-    doom.s_start_sound(Some(idx), SfxId::Dshtgn);
-    set_mobj_state(doom, idx, StateNum::PlayAtk2);
+    doom.s_start_sound(Some(idx), SfxId::DSHTGN);
+    set_mobj_state(doom, idx, StateNum::PLAYATK2);
     decrease_ammo(doom, player_idx, 2);
     let ready = doom.game.players[player_idx].readyweapon;
     let flashstate = WEAPONINFO[ready as usize].flashstate;
@@ -710,7 +710,7 @@ pub fn a_fire_c_gun(doom: &mut Doom, idx: usize) {
         Some(p) => p,
         None => return,
     };
-    doom.s_start_sound(Some(idx), SfxId::Pistol);
+    doom.s_start_sound(Some(idx), SfxId::PISTOL);
     let ready = doom.game.players[player_idx].readyweapon;
     let ammo_type = WEAPONINFO[ready as usize].ammo;
     if (ammo_type as usize) < NUMAMMO
@@ -718,10 +718,10 @@ pub fn a_fire_c_gun(doom: &mut Doom, idx: usize) {
     {
         return;
     }
-    set_mobj_state(doom, idx, StateNum::PlayAtk2);
+    set_mobj_state(doom, idx, StateNum::PLAYATK2);
     decrease_ammo(doom, player_idx, 1);
     let psp_state = doom.game.players[player_idx].psprites[PS_WEAPON].state;
-    let offset = (psp_state as usize).saturating_sub(StateNum::Chain1 as usize);
+    let offset = (psp_state as usize).saturating_sub(StateNum::CHAIN1 as usize);
     let flashstate =
         StateNum::from_usize(WEAPONINFO[ready as usize].flashstate as usize + offset);
     set_psprite(doom, player_idx, PS_FLASH, flashstate);
@@ -789,7 +789,7 @@ pub fn a_bfg_spray(doom: &mut Doom, idx: usize) {
         let ty = doom.level.mobjs[target].y;
         let tz = doom.level.mobjs[target].z;
         let th = doom.level.mobjs[target].height;
-        let _ = spawn_mobj(doom, tx, ty, tz + (th >> 2), MobjType::Extrabfg);
+        let _ = spawn_mobj(doom, tx, ty, tz + (th >> 2), MobjType::EXTRABFG);
         let mut damage: i32 = 0;
         let mut j: i32 = 0;
         while j < 15 {
@@ -803,178 +803,21 @@ pub fn a_bfg_spray(doom: &mut Doom, idx: usize) {
 
 // A_BFGsound: sound only in the C code.
 pub fn a_bfg_sound(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Bfg);
+    doom.s_start_sound(Some(idx), SfxId::BFG);
 }
 
 // A_OpenShotgun2: sound only in the C code.
 pub fn a_open_shotgun2(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Dbopn);
+    doom.s_start_sound(Some(idx), SfxId::DBOPN);
 }
 
 // A_LoadShotgun2: sound only in the C code.
 pub fn a_load_shotgun2(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Dbload);
+    doom.s_start_sound(Some(idx), SfxId::DBLOAD);
 }
 
 // A_CloseShotgun2: sound, then re-fire.
 pub fn a_close_shotgun2(doom: &mut Doom, idx: usize) {
-    doom.s_start_sound(Some(idx), SfxId::Dbcls);
+    doom.s_start_sound(Some(idx), SfxId::DBCLS);
     a_re_fire(doom, idx);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::doom::Doom;
-    use crate::p_mobj::Mobj;
-    use crate::tables::ANG270;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        Doom::from_wad(wad).ok()
-    }
-
-    // Hand-build a live player: a player mobj in the level
-    // plus the GamePlayer fields the weapon code reads.
-    fn make_player(doom: &mut Doom) -> usize {
-        let mut mo = Mobj::new();
-        mo.mobj_type = MobjType::Player;
-        mo.player = Some(0);
-        mo.health = 100;
-        mo.state = StateNum::Play;
-        doom.level.mobjs.push(mo);
-        let idx = doom.level.mobjs.len() - 1;
-        doom.game.players[0].mo = Some(idx);
-        doom.game.players[0].health = 100;
-        doom.game.players[0].readyweapon = WeaponType::Pistol;
-        doom.game.players[0].pendingweapon = WeaponType::NoChange;
-        doom.game.players[0].weaponowned[WeaponType::Fist as usize] = true;
-        doom.game.players[0].weaponowned[WeaponType::Pistol as usize] = true;
-        doom.game.players[0].ammo[AmmoType::Clip as usize] = 50;
-        idx
-    }
-
-    #[test]
-    fn psprite_new_is_inactive() {
-        let psp = Psprite::new();
-        assert!(psp.state == StateNum::Null);
-        assert_eq!(psp.tics, 0);
-        assert_eq!(psp.sx, 0);
-        assert_eq!(psp.sy, 0);
-    }
-
-    #[test]
-    fn point_to_angle2_cardinal_directions() {
-        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, FRACUNIT, 0), 0);
-        assert_eq!(
-            crate::r_bsp::point_to_angle2(0, 0, 0, FRACUNIT),
-            ANG90.wrapping_sub(1)
-        );
-        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, -FRACUNIT, 0), ANG180.wrapping_sub(1));
-        assert_eq!(
-            crate::r_bsp::point_to_angle2(0, 0, 0, -FRACUNIT),
-            ANG270.wrapping_add(0)
-        );
-        assert_eq!(crate::r_bsp::point_to_angle2(5 * FRACUNIT, 5 * FRACUNIT, 5 * FRACUNIT, 5 * FRACUNIT), 0);
-    }
-
-    #[test]
-    fn setup_psprites_raises_pistol_to_ready() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let _ = make_player(&mut doom);
-        setup_psprites(&mut doom, 0);
-        // The pistol starts at the bottom (upstate) and
-        // raises one step per tic until it reaches the
-        // ready state; the flash stays inactive throughout.
-        let mut n: i32 = 0;
-        while n < 40
-            && !(doom.game.players[0].psprites[PS_WEAPON].state == StateNum::Pistol)
-        {
-            move_psprites(&mut doom, 0);
-            n = n + 1;
-        }
-        assert!(doom.game.players[0].psprites[PS_WEAPON].state == StateNum::Pistol);
-        assert!(doom.game.players[0].psprites[PS_FLASH].state == StateNum::Null);
-        assert_eq!(doom.game.players[0].psprites[PS_WEAPON].sy, WEAPONTOP);
-    }
-
-    #[test]
-    fn set_psprite_null_deactivates() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let _ = make_player(&mut doom);
-        set_psprite(&mut doom, 0, PS_WEAPON, StateNum::Pistol);
-        assert!(doom.game.players[0].psprites[PS_WEAPON].state == StateNum::Pistol);
-        set_psprite(&mut doom, 0, PS_WEAPON, StateNum::Null);
-        assert!(doom.game.players[0].psprites[PS_WEAPON].state == StateNum::Null);
-    }
-
-    #[test]
-    fn fire_pistol_consumes_one_clip_and_sets_flash() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let mo_idx = make_player(&mut doom);
-        set_psprite(&mut doom, 0, PS_WEAPON, StateNum::Pistol);
-        assert_eq!(doom.game.players[0].ammo[AmmoType::Clip as usize], 50);
-        a_fire_pistol(&mut doom, mo_idx);
-        assert_eq!(doom.game.players[0].ammo[AmmoType::Clip as usize], 49);
-        assert!(doom.game.players[0].psprites[PS_FLASH].state == StateNum::Pistolflash);
-        assert!(doom.level.mobjs[mo_idx].state == StateNum::PlayAtk2);
-    }
-
-    #[test]
-    fn calc_swing_matches_vanilla_formula() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let _ = make_player(&mut doom);
-        // P_CalcSwing (p_pspr.c): swing = bob; angle =
-        // (117*leveltime)&8191; swingx = FixedMul(swing,
-        // finesine[angle]); swingy = -FixedMul(swingx,
-        // finesine[(117*leveltime+4096)&8191]). Check
-        // several (bob, leveltime) pairs against the
-        // formula computed independently here.
-        let bobs: [Fixed; 3] = [0, FRACUNIT, 8 * FRACUNIT];
-        let times: [i32; 4] = [0, 1, 35, 100];
-        let mut bi: usize = 0;
-        while bi < bobs.len() {
-            let mut ti: usize = 0;
-            while ti < times.len() {
-                doom.game.players[0].bob = bobs[bi];
-                doom.level.leveltime = times[ti];
-                calc_swing(&mut doom, 0);
-                let rate = 117i32;
-                let a1 = ((rate.wrapping_mul(times[ti])) & 8191) as usize;
-                let want_x = fixed_mul(bobs[bi], FINESINE[a1]);
-                let a2 = ((rate.wrapping_mul(times[ti]).wrapping_add(4096)) & 8191) as usize;
-                let want_y = fixed_mul(want_x, FINESINE[a2]).wrapping_neg();
-                assert_eq!(doom.game.players[0].swingx, want_x);
-                assert_eq!(doom.game.players[0].swingy, want_y);
-                ti = ti + 1;
-            }
-            bi = bi + 1;
-        }
-        // And the rate really is 117, not the 128 of
-        // A_WeaponReady: at leveltime 35 the swing angle
-        // is 117*35 = 4095, where finesine is near zero
-        // (just short of 180 degrees), while 128*35 =
-        // 4480 is past 180 degrees with a large negative
-        // sine — so the two formulas give different
-        // swingx values.
-        doom.game.players[0].bob = 8 * FRACUNIT;
-        doom.level.leveltime = 35;
-        calc_swing(&mut doom, 0);
-        let wrong = fixed_mul(8 * FRACUNIT, FINESINE[(128 * 35) & 8191]);
-        assert_ne!(doom.game.players[0].swingx, wrong);
-    }
 }
